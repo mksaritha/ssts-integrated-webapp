@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Assignment Grade | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${grade.id != null} ? 'Edit assignment grade' : 'New assignment grade'">New assignment grade</h1>
+          <p>
+            The two dropdowns post an id, not a whole student or assignment, so a crafted POST cannot attach its own
+            object to the row. Points accept two decimal places and are stored exactly.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${grade.id != null} ? @{/superadmin/assignment-grades/{id}(id=${grade.id})} : @{/superadmin/assignment-grades}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="student">Student <span class="required">*</span></label>
+            <select id="student" name="student.id" required>
+              <option value="">— choose a student —</option>
+              <option
+                th:each="st : ${students}"
+                th:value="${st.id}"
+                th:text="${st.firstName + ' ' + st.lastName}"
+                th:selected="${grade.student != null and grade.student.id == st.id}"
+              >
+                Student
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="assignment">Assignment <span class="required">*</span></label>
+            <select id="assignment" name="assignment.id" required>
+              <option value="">— choose an assignment —</option>
+              <option
+                th:each="a : ${assignments}"
+                th:value="${a.id}"
+                th:text="${a.title}"
+                th:selected="${grade.assignment != null and grade.assignment.id == a.id}"
+              >
+                Assignment
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="points">Points <span class="required">*</span></label>
+            <input
+              type="number"
+              id="points"
+              name="points"
+              step="0.01"
+              th:value="${grade.points}"
+              placeholder="0.00"
+              required
+            />
+            <small>Up to two decimal places, stored exactly.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="comments">Comments</label>
+            <textarea id="comments" name="comments" rows="4" th:text="${grade.comments}"></textarea>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <input type="hidden" name="isLocked" value="false" />
+            <label>
+              <input type="checkbox" name="isLocked" value="true" th:checked="${grade.isIsLocked}" />
+              Locked
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${grade.id != null} ? 'Save changes' : 'Create assignment grade'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/assignment-grades}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

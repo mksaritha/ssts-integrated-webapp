@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.model.SstsDonor;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.sstamilschool.service.FeatureFlagService;
 
 /**
  * The public donor carousel is data-driven.
@@ -32,6 +34,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class HomeDonorCarouselTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean org.sstamilschool.service.EmailService emailService;
@@ -40,6 +47,7 @@ class HomeDonorCarouselTest {
     @MockitoBean org.sstamilschool.service.GalleryService galleryService;
     @MockitoBean org.sstamilschool.service.AnnouncementService announcementService;
     @MockitoBean org.sstamilschool.service.DonorService donorService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     private static SstsDonor donor(long id, String name, String tagline, String photo, String site) {
         SstsDonor d = new SstsDonor();

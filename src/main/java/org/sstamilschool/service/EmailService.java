@@ -30,6 +30,10 @@ public class EmailService {
     }
 
     public void sendContactMessage(String name, String fromEmail, String subject, String messageBody) {
+        if (!enabled) {
+            log.info("Mail disabled; contact message from {} not delivered.", fromEmail);
+            return;
+        }
         String recipient = "contact@sstamilschool.org";
         String fullSubject = "SSTS website contact: " + (subject == null || subject.isBlank() ? "(no subject)" : subject);
         String html = "<p><b>Name:</b> " + escape(name) + "</p>"

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attendance Entries | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1>Attendance Entries</h1>
+          <p>Per-student marks for each attendance session, with excuse and parent-notification tracking.</p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+        <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+
+        <div class="admin-toolbar">
+          <a th:href="@{/superadmin/attendance-entries/new}" class="button">New attendance entry</a>
+        </div>
+
+        <div th:if="${entries.isEmpty()}">
+          <p class="admin-empty">No attendance entries yet.</p>
+        </div>
+        <table th:unless="${entries.isEmpty()}" class="admin-table admin-table--attendance-entries">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Student</th>
+              <th>Status</th>
+              <th>Reason</th>
+              <th>Excused</th>
+              <th>Parent Notified</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="entry : ${entries}">
+              <td
+                th:text="${entry.session != null ? entry.session.sessionDate + ' / ' + entry.session.attendanceMode : '-'}"
+              >
+                -
+              </td>
+              <td th:text="${entry.student != null ? entry.student.firstName + ' ' + entry.student.lastName : '-'}">
+                -
+              </td>
+              <td th:text="${entry.status != null ? entry.status.label : '-'}">-</td>
+              <td th:text="${entry.reason != null ? entry.reason.label : '-'}">-</td>
+              <td th:text="${entry.isIsExcused} ? 'Yes' : 'No'">No</td>
+              <td th:text="${entry.isParentNotified} ? 'Yes' : 'No'">No</td>
+              <td>
+                <a th:href="@{/superadmin/attendance-entries/{id}/edit(id=${entry.id})}" class="button small">Edit</a>
+                <form
+                  th:action="@{/superadmin/attendance-entries/{id}/delete(id=${entry.id})}"
+                  method="post"
+                  class="inline-delete"
+                  th:data-confirm="'Delete this attendance entry? This cannot be undone.'"
+                >
+                  <button type="submit" class="button small button--ghost">Delete</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+    <script th:src="@{/js/inline-delete.js}"></script>
+  </body>
+</html>

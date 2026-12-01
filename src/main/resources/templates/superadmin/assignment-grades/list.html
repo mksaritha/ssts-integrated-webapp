@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Assignment Grades | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1>Assignment Grades</h1>
+          <p>
+            One row per student per assignment. Points are exact decimals and comments are free text. A locked grade
+            cannot be edited from the parent portal.
+          </p>
+        </div>
+        <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <div class="admin-toolbar">
+          <a th:href="@{/superadmin/assignment-grades/new}" class="button">+ New assignment grade</a>
+        </div>
+
+        <table class="admin-table" th:if="${!grades.isEmpty()}">
+          <thead>
+            <tr>
+              <th>Student</th>
+              <th>Assignment</th>
+              <th>Points</th>
+              <th>Locked</th>
+              <th>Submitted</th>
+              <th>Modified</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="grade : ${grades}">
+              <td th:text="${grade.student != null} ? ${grade.student.firstName + ' ' + grade.student.lastName} : '—'">
+                Student
+              </td>
+              <td th:text="${grade.assignment != null} ? ${grade.assignment.title} : '—'">Assignment</td>
+              <td th:text="${grade.points != null} ? ${#numbers.formatDecimal(grade.points, 1, 2)} : '—'">0.00</td>
+              <td th:text="${grade.isIsLocked} ? 'Yes' : 'No'">No</td>
+              <td
+                th:text="${grade.submittedAt != null} ? ${#temporals.format(grade.submittedAt, 'yyyy-MM-dd HH:mm')} : '—'"
+              >
+                —
+              </td>
+              <td
+                th:text="${grade.modifiedAt != null} ? ${#temporals.format(grade.modifiedAt, 'yyyy-MM-dd HH:mm')} : '—'"
+              >
+                —
+              </td>
+              <td class="actions">
+                <a th:href="@{'/superadmin/assignment-grades/' + ${grade.id} + '/edit'}">Edit</a>
+                <form
+                  th:action="@{'/superadmin/assignment-grades/' + ${grade.id} + '/delete'}"
+                  method="post"
+                  class="inline-delete"
+                  th:data-confirm="|Delete this assignment grade?|"
+                >
+                  <button type="submit" class="delete-button">Delete</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p th:if="${grades.isEmpty()}">No assignment grades yet. Create the first one.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+    <script th:src="@{/js/inline-delete.js}"></script>
+  </body>
+</html>

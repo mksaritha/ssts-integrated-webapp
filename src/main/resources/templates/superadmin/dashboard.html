@@ -37,51 +37,171 @@
           <h1 th:text="'Welcome, ' + ${user.fullName}">Super Admin</h1>
           <p>Super-admin modules for content that appears on the public site. Changes publish immediately.</p>
         </div>
-        <div class="cards">
-          <article>
+        <div class="cards" th:if="${!releasedModules.isEmpty()}">
+          <article th:if="${releasedModules.contains('announcements')}">
             <h3>Announcements</h3>
             <p>Notices that scroll across the top of the public home page, with optional auto-expiry.</p>
             <a th:href="@{/superadmin/announcements}" class="button">Manage Announcements</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('calendar')}">
             <h3>Calendar Events</h3>
             <p>Working days, holidays and breaks for the public school calendar.</p>
             <a th:href="@{/superadmin/calendar}" class="button">Manage Calendar</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('gallery')}">
             <h3>Gallery</h3>
             <p>Photos and events shown in the public event gallery.</p>
             <a th:href="@{/superadmin/gallery}" class="button">Manage Gallery</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('team')}">
             <h3>Team Members</h3>
             <p>Staff and volunteer cards on the public team page.</p>
             <a th:href="@{/superadmin/team}" class="button">Manage Team</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('users')}">
             <h3>Users</h3>
             <p>General account administration -- the only screen where a user's role may be chosen.</p>
             <a th:href="@{/superadmin/users}" class="button">Manage Users</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('roles')}">
             <h3>Roles</h3>
             <p>The 21 can_* privilege flags that gate what each role may do.</p>
             <a th:href="@{/superadmin/roles}" class="button">Manage Roles</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('locations')}">
+            <h3>Locations</h3>
+            <p>The physical school sites, with their addresses, phone numbers and facility contacts.</p>
+            <a th:href="@{/superadmin/locations}" class="button">Manage Locations</a>
+          </article>
+          <article th:if="${releasedModules.contains('attendance-statuses')}">
+            <h3>Attendance Statuses</h3>
+            <p>The present / absent / tardy vocabulary a teacher assigns to a student each day.</p>
+            <a th:href="@{/superadmin/attendance-statuses}" class="button">Manage Attendance Statuses</a>
+          </article>
+          <article th:if="${releasedModules.contains('attendance-reasons')}">
+            <h3>Attendance Reasons</h3>
+            <p>The vocabulary of why a student was not present: illness, vacation, medical, religious and more.</p>
+            <a th:href="@{/superadmin/attendance-reasons}" class="button">Manage Attendance Reasons</a>
+          </article>
+          <article th:if="${releasedModules.contains('reports')}">
             <h3>Reports</h3>
             <p>Read-only aggregate statistics, read live per request.</p>
             <a th:href="@{/superadmin/reports}" class="button">View Reports</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('doctors')}">
+            <h3>Doctors</h3>
+            <p>The emergency-contact roster students are linked to through their doctor.</p>
+            <a th:href="@{/superadmin/doctors}" class="button">Manage Doctors</a>
+          </article>
+          <article th:if="${releasedModules.contains('donors')}">
             <h3>Donors</h3>
             <p>The education donors shown in the public home-page carousel, with their giving totals.</p>
             <a th:href="@{/superadmin/donors}" class="button">Manage Donors</a>
           </article>
-          <article>
+          <article th:if="${releasedModules.contains('donations')}">
             <h3>Donations</h3>
             <p>The gift ledger. Every total is summed from these rows, never stored.</p>
             <a th:href="@{/superadmin/donations}" class="button">Record Donations</a>
+          </article>
+          <article th:if="${releasedModules.contains('enrollment-reasons')}">
+            <h3>Enrollment Reasons</h3>
+            <p>
+              Lookup vocabulary for student entry and exit codes (new enrollment, transfer, withdrawal, graduation).
+            </p>
+            <a th:href="@{/superadmin/enrollment-reasons}" class="button">Manage Enrollment Reasons</a>
+          </article>
+          <article th:if="${releasedModules.contains('truancy-rules')}">
+            <h3>Truancy Rules</h3>
+            <p>The age range and unexcused-day threshold that flag a student as truant.</p>
+            <a th:href="@{/superadmin/truancy-rules}" class="button">Manage Truancy Rules</a>
+          </article>
+          <article th:if="${releasedModules.contains('courses')}">
+            <h3>Courses</h3>
+            <p>The course catalog -- subjects, credits, prerequisites and levels offered by the school.</p>
+            <a th:href="@{/superadmin/courses}" class="button">Manage Courses</a>
+          </article>
+          <article th:if="${releasedModules.contains('classrooms')}">
+            <h3>Classrooms</h3>
+            <p>Physical learning spaces, their sizes, locations and term dates.</p>
+            <a th:href="@{/superadmin/classrooms}" class="button">Manage Classrooms</a>
+          </article>
+          <article th:if="${releasedModules.contains('sections')}">
+            <h3>Sections</h3>
+            <p>Scheduled offerings of a course: teacher, room, period, term and capacity.</p>
+            <a th:href="@{/superadmin/sections}" class="button">Manage Sections</a>
+          </article>
+          <article th:if="${releasedModules.contains('attendance-sessions')}">
+            <h3>Attendance Sessions</h3>
+            <p>Attendance-taking events: one section, one date, one period (or whole-day).</p>
+            <a th:href="@{/superadmin/attendance-sessions}" class="button">Manage Attendance Sessions</a>
+          </article>
+          <article th:if="${releasedModules.contains('attendance-entries')}">
+            <h3>Attendance Entries</h3>
+            <p>Per-student marks for each attendance session, with excuse and parent-notification tracking.</p>
+            <a th:href="@{/superadmin/attendance-entries}" class="button">Manage Attendance Entries</a>
+          </article>
+          <article th:if="${releasedModules.contains('enrollment-history')}">
+            <h3>Enrollment History</h3>
+            <p>A student's entry, exit and re-enrollment record, with reasons and previous-school tracking.</p>
+            <a th:href="@{/superadmin/enrollment-history}" class="button">Manage Enrollment History</a>
+          </article>
+          <article th:if="${releasedModules.contains('test-types')}">
+            <h3>Test Types</h3>
+            <p>The vocabulary of standardized or internal assessments the school records scores for.</p>
+            <a th:href="@{/superadmin/test-types}" class="button">Manage Test Types</a>
+          </article>
+          <article th:if="${releasedModules.contains('test-scores')}">
+            <h3>Test Scores</h3>
+            <p>Individual student results, with optional uploaded file and per-score notes.</p>
+            <a th:href="@{/superadmin/test-scores}" class="button">Manage Test Scores</a>
+          </article>
+          <article th:if="${releasedModules.contains('grading-scales')}">
+            <h3>Grading Scales</h3>
+            <p>The percentage-to-letter thresholds, weighted/unweighted, that translate raw scores to grades.</p>
+            <a th:href="@{/superadmin/grading-scales}" class="button">Manage Grading Scales</a>
+          </article>
+          <article th:if="${releasedModules.contains('assignment-categories')}">
+            <h3>Assignment Categories</h3>
+            <p>Homework, quiz, test, project -- the categories that weight assignments in the gradebook.</p>
+            <a th:href="@{/superadmin/assignment-categories}" class="button">Manage Assignment Categories</a>
+          </article>
+          <article th:if="${releasedModules.contains('assignments')}">
+            <h3>Assignments</h3>
+            <p>Teacher-created assignments linked to a section and category, with due dates and max points.</p>
+            <a th:href="@{/superadmin/assignments}" class="button">Manage Assignments</a>
+          </article>
+          <article th:if="${releasedModules.contains('assignment-grades')}">
+            <h3>Assignment Grades</h3>
+            <p>The gradebook: one row per student per assignment, with points, comments and lock state.</p>
+            <a th:href="@{/superadmin/assignment-grades}" class="button">Manage Assignment Grades</a>
+          </article>
+          <article th:if="${releasedModules.contains('schedules')}">
+            <h3>Schedules</h3>
+            <p>Student-to-section placements for a given academic year and term.</p>
+            <a th:href="@{/superadmin/schedules}" class="button">Manage Schedules</a>
+          </article>
+          <article th:if="${releasedModules.contains('honor-roll-rules')}">
+            <h3>Honor Roll Rules</h3>
+            <p>The GPA and grade-percentage thresholds that determine honor roll eligibility.</p>
+            <a th:href="@{/superadmin/honor-roll-rules}" class="button">Manage Honor Roll Rules</a>
+          </article>
+        </div>
+
+        <!--
+          Empty state for a freshly-seeded database, where every module is still
+          'development' and nothing has been released. Deliberately NOT an error
+          and deliberately free of any /superadmin/<key> link: a module that is
+          not released must not be advertised by the one page that is always
+          reachable. Release is a database UPDATE -- see sql/data.sql for the
+          exact statement.
+        -->
+        <div class="cards" th:if="${releasedModules.isEmpty()}">
+          <article>
+            <h3>No modules released yet</h3>
+            <p>
+              Each super-admin module is released on purpose, once it is completely ready, so a half-finished screen is
+              never reachable. Nothing has been released on this site yet.
+            </p>
           </article>
         </div>
       </section>

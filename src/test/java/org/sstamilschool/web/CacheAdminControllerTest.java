@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.controller.CacheAdminController;
 import org.sstamilschool.controller.PageController;
 import org.sstamilschool.dto.CalendarView;
@@ -27,11 +28,17 @@ import org.sstamilschool.service.DonorService;
 import org.sstamilschool.service.EmailService;
 import org.sstamilschool.service.GalleryService;
 import org.sstamilschool.service.TeamService;
+import org.sstamilschool.service.FeatureFlagService;
 import org.sstamilschool.util.AcademicYear;
 
 @WebMvcTest({ PageController.class, CacheAdminController.class })
 @Import(TestSecurityConfig.class)
 class CacheAdminControllerTest {
+
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
     @Autowired MockMvc mvc;
     @MockitoBean DonorService donorService;
     @MockitoBean EmailService emailService;
@@ -41,6 +48,7 @@ class CacheAdminControllerTest {
     // This slice also loads PageController, so it needs a mock for every service
     // that controller injects -- including GalleryService.
     @MockitoBean GalleryService galleryService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @Test void teamPageUsesCachedService() throws Exception {
         when(teamService.getPublicTeamMembers()).thenReturn(List.of());

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Enrollment Reason | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${reason.id != null} ? 'Edit enrollment reason' : 'New enrollment reason'">
+            Edit enrollment reason
+          </h1>
+          <p>Enrollment reasons are the lookup values used to classify a student's entry or exit from the school.</p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${reason.id != null} ? @{/superadmin/enrollment-reasons/{id}(id=${reason.id})} : @{/superadmin/enrollment-reasons}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="code">Code</label>
+            <input
+              type="text"
+              id="code"
+              name="code"
+              th:value="${reason.code}"
+              required
+              maxlength="50"
+              placeholder="new_enrollment"
+            />
+            <small>A short machine-readable code (e.g. <code>transfer_in</code>).</small>
+          </div>
+
+          <div class="form-group">
+            <label for="label">Label</label>
+            <input
+              type="text"
+              id="label"
+              name="label"
+              th:value="${reason.label}"
+              required
+              maxlength="100"
+              placeholder="New Enrollment"
+            />
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" th:checked="${reason.isActive}" />
+              Active
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${reason.id != null} ? 'Save changes' : 'Create enrollment reason'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/enrollment-reasons}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

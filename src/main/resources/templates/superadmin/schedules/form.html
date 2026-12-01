@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Schedule | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${schedule.id != null} ? 'Edit schedule' : 'New schedule'">New schedule</h1>
+          <p>
+            Both pickers post an id, not a whole student or section, so a crafted POST cannot attach its own object to
+            the row. A student cannot be enrolled in the same section twice in one term. Clearing Active withdraws the
+            enrolment without deleting the row.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${schedule.id != null} ? @{/superadmin/schedules/{id}(id=${schedule.id})} : @{/superadmin/schedules}"
+          method="post"
+          class="admin-form"
+        >
+          <!--
+            Both pickers post a plain id, NOT a bound SstsStudent / SstsSection:
+            binding the entity would let a crafted POST carry a whole reference
+            object, and both are LAZY @ManyToOne, so a hand-built stub would reach
+            save() as a detached entity holding nothing but an id. The controller
+            re-resolves each id, so the reference can never dangle.
+          -->
+          <div class="form-group">
+            <label for="studentId">Student <span class="required">*</span></label>
+            <select id="studentId" name="studentId" required>
+              <option value="">— choose a student —</option>
+              <option
+                th:each="st : ${students}"
+                th:value="${st.id}"
+                th:text="${st.firstName + ' ' + st.lastName}"
+                th:selected="${schedule.student != null and schedule.student.id == st.id}"
+              >
+                Student
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="sectionId">Section <span class="required">*</span></label>
+            <select id="sectionId" name="sectionId" required>
+              <option value="">— choose a section —</option>
+              <option
+                th:each="sec : ${sections}"
+                th:value="${sec.id}"
+                th:text="${sec.course.code + ' — ' + sec.course.name + ' · room ' + sec.room + ' · period ' + sec.period + ' · ' + sec.term + ' ' + sec.academicYear}"
+                th:selected="${schedule.section != null and schedule.section.id == sec.id}"
+              >
+                Section
+              </option>
+            </select>
+            <small
+              >Sections are listed with their course, room, period and term so two terms of the same class are
+              distinguishable.</small
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="academicYear">Academic year <span class="required">*</span></label>
+            <input
+              type="text"
+              id="academicYear"
+              name="academicYear"
+              th:value="${schedule.academicYear}"
+              required
+              pattern="[0-9]{4}-[0-9]{4}"
+              maxlength="9"
+              placeholder="2026-2027"
+            />
+            <small>Four digits, a hyphen, then four digits.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="term">Term <span class="required">*</span></label>
+            <input
+              type="text"
+              id="term"
+              name="term"
+              th:value="${schedule.term}"
+              required
+              maxlength="50"
+              placeholder="Fall"
+            />
+          </div>
+
+          <!--
+            An unchecked checkbox is simply ABSENT from the POST, so without the
+            hidden companion the "withdraw" answer would be indistinguishable from
+            a request that never mentioned the field -- and the entity defaults
+            isActive to true, making it impossible to CREATE an already withdrawn
+            schedule. Both inputs share the name so the submitted value is always
+            exactly one of true/false.
+          -->
+          <div class="form-group checkbox-group">
+            <input type="hidden" name="isActive" value="false" />
+            <label>
+              <input type="checkbox" name="isActive" value="true" th:checked="${schedule.isIsActive}" />
+              Active
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button" th:text="${schedule.id != null} ? 'Save changes' : 'Create schedule'">
+              Save
+            </button>
+            <a th:href="@{/superadmin/schedules}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

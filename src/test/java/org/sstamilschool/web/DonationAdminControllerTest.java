@@ -20,6 +20,7 @@ import org.sstamilschool.model.SstsDonation;
 import org.sstamilschool.model.SstsDonor;
 import org.sstamilschool.service.DonationService;
 import org.sstamilschool.service.DonorService;
+import org.sstamilschool.service.FeatureFlagService;
 import org.sstamilschool.util.SchoolTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,10 +54,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class DonationAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean DonationService donationService;
     @MockitoBean DonorService donorService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     private static final RequestPostProcessor SUPER_ADMIN = user("ssts_admin").roles("SUPER_ADMIN");
 
@@ -131,6 +138,26 @@ class DonationAdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Acme Corp")))
                 .andExpect(content().string(containsString("Riverwood Dental")));
+    }
+
+    /**
+     * Same guard as the donors form: the Cancel link must carry the "secondary"
+     * class the other six super-admin forms use. It used to say
+     * "button button--ghost", and <strong>button--ghost has no CSS rule anywhere
+     * in the project</strong>, so it rendered as a second primary gold button
+     * beside Save. An undefined class renders silently, so only a markup
+     * assertion can catch this.
+     */
+    @Test
+    void cancelLinkUsesTheSameSecondaryClassAsEveryOtherAdminForm() throws Exception {
+        // The donor picker is already stubbed by the @BeforeEach above
+        // (findActiveForPicker), which is all this page needs to render.
+        String html = mvc.perform(get("/superadmin/donations/new").with(SUPER_ADMIN))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html)
+                .contains("class=\"button secondary\"")
+                .doesNotContain("button--ghost");
     }
 
     @Test

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Assignment Category | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${category.id != null} ? 'Edit assignment category' : 'New assignment category'">
+            Edit assignment category
+          </h1>
+          <p>
+            A category names one kind of graded work and carries the default weight an assignment inherits unless it
+            overrides that weight. Names must be unique.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${category.id != null} ? @{/superadmin/assignment-categories/{id}(id=${category.id})} : @{/superadmin/assignment-categories}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              th:value="${category.name}"
+              required
+              maxlength="100"
+              placeholder="Homework"
+            />
+            <small>
+              The name shown wherever a category is chosen, so it must be unique across the school. Up to 100
+              characters.
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="defaultWeight">Default weight</label>
+            <input
+              type="number"
+              id="defaultWeight"
+              name="defaultWeight"
+              th:value="${category.defaultWeight}"
+              min="0.01"
+              max="999.99"
+              step="0.01"
+              required
+            />
+            <small>
+              The school-wide baseline this category applies to an assignment that does not carry its own weight. Must
+              be greater than 0.
+            </small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" id="isActive" name="isActive" value="true" th:checked="${category.isActive}" />
+              Active
+            </label>
+            <small
+              >An inactive category is kept for reference and for historical assignments, but is not offered.</small
+            >
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${category.id != null} ? 'Save changes' : 'Create assignment category'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/assignment-categories}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

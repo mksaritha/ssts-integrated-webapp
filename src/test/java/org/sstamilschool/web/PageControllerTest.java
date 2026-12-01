@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.controller.PageController;
 import org.sstamilschool.model.SstsAnnouncement;
 import org.sstamilschool.model.SstsGalleryEvent;
@@ -19,6 +20,7 @@ import org.sstamilschool.service.DonorService;
 import org.sstamilschool.service.EmailService;
 import org.sstamilschool.service.GalleryService;
 import org.sstamilschool.service.TeamService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +28,11 @@ import java.util.List;
 @WebMvcTest(PageController.class)
 @Import(TestSecurityConfig.class)
 class PageControllerTest {
+
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
     @Autowired MockMvc mvc;
     @MockitoBean DonorService donorService;
     @MockitoBean EmailService emailService;
@@ -35,6 +42,7 @@ class PageControllerTest {
     // PageController injects one service per public page; a @MockitoBean is
     // required for EVERY one of them or the slice fails to load (AGENTS.md).
     @MockitoBean GalleryService galleryService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @Test void homeShowsSchoolWelcome() throws Exception {
         mvc.perform(get("/"))

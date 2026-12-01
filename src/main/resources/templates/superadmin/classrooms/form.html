@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Classroom | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${classroom.id != null} ? 'Edit classroom' : 'New classroom'">Edit classroom</h1>
+          <p>
+            A room is identified by its name <em>within</em> its location, so the pair must be unique. Give the room an
+            end date to retire it: a deactivated room always has one.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${classroom.id != null} ? @{/superadmin/classrooms/{id}(id=${classroom.id})} : @{/superadmin/classrooms}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              th:value="${classroom.name}"
+              required
+              maxlength="60"
+              placeholder="Room 1"
+            />
+            <small>Unique within the location. Up to 60 characters.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="size">Capacity</label>
+            <input
+              type="number"
+              id="size"
+              name="size"
+              th:value="${classroom.size}"
+              required
+              min="1"
+              step="1"
+              placeholder="24"
+            />
+            <small>Number of students the room seats.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="locationId">Location</label>
+            <select id="locationId" name="locationId" required>
+              <option value="">Choose a location</option>
+              <option
+                th:each="loc : ${locations}"
+                th:value="${loc.id}"
+                th:text="${loc.name}"
+                th:selected="${classroom.location != null and loc.id == classroom.location.id}"
+              >
+                location_name
+              </option>
+            </select>
+            <small>The site this room belongs to.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="startDate">Start date</label>
+            <input type="date" id="startDate" name="startDate" th:value="${classroom.startDate}" />
+            <small>When the room came into use. Leave blank and it defaults to today.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="endDate">End date (optional)</label>
+            <input type="date" id="endDate" name="endDate" th:value="${classroom.endDate}" />
+            <small>Leave blank while the room is still in use. Required once the room is deactivated.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" th:checked="${classroom.isActive}" />
+              Active
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${classroom.id != null} ? 'Save changes' : 'Create classroom'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/classrooms}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

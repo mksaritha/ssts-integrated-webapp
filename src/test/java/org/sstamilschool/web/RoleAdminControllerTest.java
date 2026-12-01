@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.sstamilschool.controller.RoleAdminController;
 import org.sstamilschool.model.SstsRole;
 import org.sstamilschool.service.RoleAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -46,7 +47,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class RoleAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
+
+    // Loaded because CommonModelAdvice (a @ControllerAdvice) is in every slice.
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @MockitoBean(name = "roleAdminService") RoleAdminService roleAdminService;
 

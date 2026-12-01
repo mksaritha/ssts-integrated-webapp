@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title th:text="${entry.id != null} ? 'Edit Attendance Entry' : 'New Attendance Entry'">
+      Edit Attendance Entry
+    </title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${entry.id != null} ? 'Edit attendance entry' : 'New attendance entry'">
+            Edit attendance entry
+          </h1>
+          <p>
+            One mark per student per session. Session, student and status are required; reason is optional. Excused and
+            parent-notified are unchecked by default.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${entry.id != null} ? @{/superadmin/attendance-entries/{id}(id=${entry.id})} : @{/superadmin/attendance-entries}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="sessionId">Session</label>
+            <select id="sessionId" name="sessionId" required>
+              <option value="">— Select a session —</option>
+              <option
+                th:each="sess : ${sessions}"
+                th:value="${sess.id}"
+                th:selected="${entry.session != null and sess.id == entry.session.id}"
+                th:text="${sess.sessionDate + ' ' + sess.attendanceMode}"
+              >
+                Session
+              </option>
+            </select>
+            <small>The attendance-taking event this mark belongs to.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="studentId">Student</label>
+            <select id="studentId" name="studentId" required>
+              <option value="">— Select a student —</option>
+              <option
+                th:each="student : ${students}"
+                th:value="${student.id}"
+                th:selected="${entry.student != null and student.id == entry.student.id}"
+                th:text="${student.firstName} + ' ' + ${student.lastName}"
+              >
+                Student
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="statusId">Status</label>
+            <select id="statusId" name="statusId" required>
+              <option value="">— Select a status —</option>
+              <option
+                th:each="status : ${statuses}"
+                th:value="${status.id}"
+                th:selected="${entry.status != null and status.id == entry.status.id}"
+                th:text="${status.label}"
+              >
+                Status
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="reasonId">Reason</label>
+            <select id="reasonId" name="reasonId">
+              <option value="">— No reason / not applicable —</option>
+              <option
+                th:each="reason : ${reasons}"
+                th:value="${reason.id}"
+                th:selected="${entry.reason != null and reason.id == entry.reason.id}"
+                th:text="${reason.label}"
+              >
+                Reason
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes" rows="3" th:text="${entry.notes}"></textarea>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isExcused" value="true" th:checked="${entry.isIsExcused}" />
+              Excused
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="parentNotified" value="true" th:checked="${entry.isParentNotified}" />
+              Parent notified
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${entry.id != null} ? 'Save changes' : 'Create attendance entry'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/attendance-entries}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

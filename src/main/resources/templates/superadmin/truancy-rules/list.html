@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Truancy Rules | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1>Truancy Rules</h1>
+          <p>
+            Each rule states an age range and the number of unexcused absences within a window that flags a student as
+            truant. Maximum age must be greater than minimum age, and both thresholds must be at least one day.
+            Deactivated rules are kept but ignored.
+          </p>
+        </div>
+        <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <div class="admin-toolbar">
+          <a th:href="@{/superadmin/truancy-rules/new}" class="button">+ New truancy rule</a>
+        </div>
+
+        <table class="admin-table admin-table--truancy-rules" th:if="${!rules.isEmpty()}">
+          <thead>
+            <tr>
+              <th>Min Age</th>
+              <th>Max Age</th>
+              <th>Threshold Days</th>
+              <th>Period Days</th>
+              <th>Notifications</th>
+              <th>Active</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="rule : ${rules}">
+              <td th:text="${rule.minAge}">6</td>
+              <td th:text="${rule.maxAge}">16</td>
+              <td th:text="${rule.thresholdDays}">10</td>
+              <td th:text="${rule.thresholdPeriodDays}">30</td>
+              <td th:text="${rule.notificationEnabled} ? 'Enabled' : 'Disabled'">Enabled</td>
+              <td th:text="${rule.isActive} ? 'Active' : 'Deactivated'">Active</td>
+              <td class="actions">
+                <a th:href="@{'/superadmin/truancy-rules/' + ${rule.id} + '/edit'}">Edit</a>
+                <form
+                  th:action="@{'/superadmin/truancy-rules/' + ${rule.id} + '/delete'}"
+                  method="post"
+                  class="inline-delete"
+                  th:data-confirm="|Delete the truancy rule for ages ${rule.minAge}-${rule.maxAge}?|"
+                >
+                  <button type="submit" class="delete-button">Delete</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p th:if="${rules.isEmpty()}">No truancy rules yet. Create the first one.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+    <script th:src="@{/js/inline-delete.js}"></script>
+  </body>
+</html>

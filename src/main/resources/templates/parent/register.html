@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parent Registration | Sandy Springs Tamil School</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <style>
+      .login-form {
+        max-width: 600px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+      .form-section {
+        border: 1px solid #2a4a55;
+        border-radius: 8px;
+        padding: 1rem 1.1rem;
+      }
+      .form-section legend {
+        color: #ffcf45;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 700;
+      }
+      .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+      }
+      .field-label {
+        display: block;
+        text-align: left;
+        font-weight: 600;
+        color: #fff;
+        margin-bottom: 0.3rem;
+        font-size: 0.9rem;
+      }
+      .form-hint {
+        margin: 0 0 0.9rem;
+        font-size: 0.85rem;
+        line-height: 1.45;
+        color: rgba(255, 255, 255, 0.75);
+        text-align: left;
+      }
+      .login-form input,
+      .login-form textarea,
+      .login-form select {
+        width: 100%;
+        padding: 0.6rem 0.8rem;
+        border: 1px solid #b9c5c8;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-family: 'Source Sans 3', sans-serif;
+        background: #0f2029;
+        color: #edf7fb;
+      }
+      .login-form textarea {
+        min-height: 80px;
+        resize: vertical;
+      }
+      .checkbox-row {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .checkbox-row input {
+        width: auto;
+      }
+      /* Two columns of volunteering areas, collapsing to one on narrow screens.
+         A single column made the six options a tall scroll on mobile for what is
+         a quick "tick a couple of boxes" interaction. */
+      .checkbox-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem 1rem;
+      }
+      @media (max-width: 560px) {
+        .checkbox-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .login-form .button {
+        align-self: flex-start;
+      }
+      .login-form .text-link {
+        color: #ffcf45;
+        text-decoration: underline;
+      }
+      .alert {
+        padding: 0.7rem 1rem;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        text-align: left;
+      }
+      .alert-error {
+        background: rgba(213, 66, 45, 0.15);
+        color: #f3a833;
+        border: 1px solid #f3a833;
+      }
+      /* Per-field validation message. Rendered only when the field actually
+         failed, so a clean form shows no error text at all. */
+      .field-error {
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 0.82rem;
+        color: #f3a833;
+      }
+      .form-group.has-error input,
+      .form-group.has-error textarea {
+        border-color: #f3a833;
+      }
+      .form-summary {
+        text-align: left;
+        margin: 0;
+        padding-left: 1.1rem;
+      }
+    </style>
+  </head>
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div>
+          <p class="eyebrow accent">PARENT REGISTRATION</p>
+          <h2>Register your family</h2>
+        </div>
+        <div>
+          <p class="form-hint">
+            This form is for parents and guardians. Staff, teachers and administrators are added by a school
+            administrator and sign in through the
+            <a th:href="@{/login}" class="text-link">staff login</a>.
+          </p>
+          <!--
+            th:field does three jobs at once here, which is why every control uses it
+            instead of a bare name=:
+              1. renders the submitted value back after a validation failure, so a
+                 parent fixing one typo does not retype the whole form;
+              2. binds the field to the @ModelAttribute so BindingResult can attach
+                 an error to it;
+              3. emits the correct id/name pairing.
+            The maxlength/pattern/minlength attributes are CLIENT-side only. The real
+            enforcement is the Bean Validation annotations on RegisterRequest, which
+            mirror the column limits and CHECK constraints in sql/schema.sql.
+          -->
+          <form
+            th:action="@{/parent/register}"
+            method="post"
+            class="login-form"
+            th:object="${parentRegisterForm}"
+            novalidate
+          >
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+
+            <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+            <!-- Summary of everything that failed, so a parent is not hunting for
+                 red text. Field-level messages still render next to each input. -->
+            <div th:if="${#fields.hasAnyErrors()}" class="alert alert-error">
+              <p th:text="'Please correct the following:'" style="margin: 0 0 0.4rem"></p>
+              <ul class="form-summary">
+                <li th:each="err : ${#fields.allErrors()}" th:text="${err}"></li>
+              </ul>
+            </div>
+
+            <fieldset class="form-section">
+              <legend>Your account</legend>
+              <div class="form-row">
+                <div class="form-group" th:classappend="${#fields.hasErrors('fullName')} ? 'has-error'">
+                  <label for="fullName" class="field-label">Full name</label>
+                  <input type="text" id="fullName" th:field="*{fullName}" required maxlength="100" />
+                  <span class="field-error" th:if="${#fields.hasErrors('fullName')}" th:errors="*{fullName}"></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('username')} ? 'has-error'">
+                  <label for="username" class="field-label">Username</label>
+                  <input
+                    type="text"
+                    id="username"
+                    th:field="*{username}"
+                    required
+                    minlength="3"
+                    maxlength="50"
+                    pattern="[A-Za-z0-9._\-]+"
+                    title="Letters, numbers, dots, underscores and hyphens only"
+                    autocomplete="username"
+                  />
+                  <span class="field-error" th:if="${#fields.hasErrors('username')}" th:errors="*{username}"></span>
+                </div>
+                <div
+                  class="form-group"
+                  style="grid-column: 1 / -1"
+                  th:classappend="${#fields.hasErrors('email')} ? 'has-error'"
+                >
+                  <label for="email" class="field-label">Email</label>
+                  <input type="email" id="email" th:field="*{email}" required maxlength="100" />
+                  <span class="field-error" th:if="${#fields.hasErrors('email')}" th:errors="*{email}"></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('password')} ? 'has-error'">
+                  <label for="password" class="field-label">Password</label>
+                  <input
+                    type="password"
+                    id="password"
+                    th:field="*{password}"
+                    required
+                    minlength="8"
+                    maxlength="72"
+                    autocomplete="new-password"
+                  />
+                  <span class="field-error" th:if="${#fields.hasErrors('password')}" th:errors="*{password}"></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('confirmPassword')} ? 'has-error'">
+                  <label for="confirmPassword" class="field-label">Confirm password</label>
+                  <input
+                    type="password"
+                    id="confirmPassword"
+                    th:field="*{confirmPassword}"
+                    required
+                    autocomplete="new-password"
+                  />
+                  <span
+                    class="field-error"
+                    th:if="${#fields.hasErrors('confirmPassword')}"
+                    th:errors="*{confirmPassword}"
+                  ></span>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <div class="checkbox-row">
+                    <input type="checkbox" id="receiveNewsletter" th:field="*{receiveNewsletter}" value="true" />
+                    <label for="receiveNewsletter" class="field-label" style="margin-bottom: 0; font-weight: 400"
+                      >Subscribe to the newsletter</label
+                    >
+                  </div>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <div class="checkbox-row">
+                    <input
+                      type="checkbox"
+                      id="receiveVolunteerUpdates"
+                      th:field="*{receiveVolunteerUpdates}"
+                      value="true"
+                    />
+                    <label for="receiveVolunteerUpdates" class="field-label" style="margin-bottom: 0; font-weight: 400"
+                      >Receive volunteer updates</label
+                    >
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+
+            <!--
+              VOLUNTEERING. Separate from the "Receive volunteer updates" box
+              above on purpose: that one is an email opt-in, this one is an offer
+              of help. A parent who wants to volunteer but wants no newsletter
+              has to be able to say exactly that, and collapsing the two would
+              lose one of the two answers.
+
+              The area boxes are only meaningful once the offer is ticked, so they
+              are revealed by a tiny script rather than a server round-trip: the
+              SERVICE still ignores the areas when the offer is unticked, so this
+              is presentation only and cannot create a volunteer lead on its own.
+              The options come from VolunteerAreas, the same list the service
+              validates against and the DB CHECK enforces.
+            -->
+            <fieldset class="form-section">
+              <legend>Volunteering</legend>
+              <p class="form-hint">
+                Every Friday evening depends on families who give a hand. If you would like to volunteer, tell us below
+                and we will be in touch about what is needed.
+              </p>
+              <div class="checkbox-row">
+                <input type="checkbox" id="wantsToVolunteer" th:field="*{wantsToVolunteer}" value="true" />
+                <label for="wantsToVolunteer" class="field-label" style="margin-bottom: 0; font-weight: 400"
+                  >I would like to volunteer at the school</label
+                >
+              </div>
+
+              <div
+                id="volunteer-areas"
+                style="display: none; margin-top: 0.9rem"
+                th:styleappend="${wantsToVolunteer} ? 'display: block' : ''"
+              >
+                <p class="field-label" style="margin-bottom: 0.4rem">Where could you help?</p>
+                <div class="checkbox-grid">
+                  <div class="checkbox-row" th:each="opt : ${volunteerAreaOptions}">
+                    <input
+                      type="checkbox"
+                      th:id="'volunteerArea-' + ${opt.key}"
+                      name="volunteerAreas"
+                      th:value="${opt.key}"
+                      th:checked="${#lists.contains(parentRegisterForm.volunteerAreas, opt.key)}"
+                    />
+                    <label
+                      th:for="'volunteerArea-' + ${opt.key}"
+                      class="field-label"
+                      style="margin-bottom: 0; font-weight: 400"
+                      th:text="${opt.value}"
+                    >
+                      Area
+                    </label>
+                  </div>
+                </div>
+                <p class="form-hint" style="margin-top: 0.6rem">Optional &mdash; pick any that suit you.</p>
+              </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+              <legend>Your household</legend>
+              <p class="form-hint">
+                These details are recorded against your family rather than your login, so the other parent can be
+                contacted and the address maintained once for every child.
+              </p>
+              <div class="form-row">
+                <div class="form-group" th:classappend="${#fields.hasErrors('phone')} ? 'has-error'">
+                  <label for="phone" class="field-label">Phone</label>
+                  <input type="tel" id="phone" th:field="*{phone}" maxlength="20" pattern="[0-9+(). \-]{7,20}" />
+                  <span class="field-error" th:if="${#fields.hasErrors('phone')}" th:errors="*{phone}"></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('alternateEmail')} ? 'has-error'">
+                  <label for="alternateEmail" class="field-label">Alternate email</label>
+                  <input type="email" id="alternateEmail" th:field="*{alternateEmail}" maxlength="100" />
+                  <span
+                    class="field-error"
+                    th:if="${#fields.hasErrors('alternateEmail')}"
+                    th:errors="*{alternateEmail}"
+                  ></span>
+                </div>
+                <div
+                  class="form-group"
+                  style="grid-column: 1 / -1"
+                  th:classappend="${#fields.hasErrors('parent2FullName')} ? 'has-error'"
+                >
+                  <label for="parent2FullName" class="field-label">Second parent's full name (optional)</label>
+                  <input type="text" id="parent2FullName" th:field="*{parent2FullName}" maxlength="100" />
+                  <span
+                    class="field-error"
+                    th:if="${#fields.hasErrors('parent2FullName')}"
+                    th:errors="*{parent2FullName}"
+                  ></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('parent2Email')} ? 'has-error'">
+                  <label for="parent2Email" class="field-label">Second parent's email (optional)</label>
+                  <input type="email" id="parent2Email" th:field="*{parent2Email}" maxlength="100" />
+                  <span
+                    class="field-error"
+                    th:if="${#fields.hasErrors('parent2Email')}"
+                    th:errors="*{parent2Email}"
+                  ></span>
+                </div>
+                <div class="form-group" th:classappend="${#fields.hasErrors('phone2')} ? 'has-error'">
+                  <label for="phone2" class="field-label">Second parent's phone (optional)</label>
+                  <input type="tel" id="phone2" th:field="*{phone2}" maxlength="20" pattern="[0-9+(). \-]{7,20}" />
+                  <span class="field-error" th:if="${#fields.hasErrors('phone2')}" th:errors="*{phone2}"></span>
+                </div>
+                <div
+                  class="form-group"
+                  style="grid-column: 1 / -1"
+                  th:classappend="${#fields.hasErrors('emergencyContact')} ? 'has-error'"
+                >
+                  <label for="emergencyContact" class="field-label">Emergency contact (optional)</label>
+                  <input
+                    type="tel"
+                    id="emergencyContact"
+                    th:field="*{emergencyContact}"
+                    maxlength="20"
+                    pattern="[0-9+(). \-]{7,20}"
+                  />
+                  <span
+                    class="field-error"
+                    th:if="${#fields.hasErrors('emergencyContact')}"
+                    th:errors="*{emergencyContact}"
+                  ></span>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+              <legend>Address</legend>
+              <div class="form-row">
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="addressLine1" class="field-label">Address line 1</label>
+                  <input type="text" id="addressLine1" th:field="*{addressLine1}" maxlength="255" />
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="addressLine2" class="field-label">Address line 2</label>
+                  <input type="text" id="addressLine2" th:field="*{addressLine2}" maxlength="255" />
+                </div>
+                <div class="form-group">
+                  <label for="city" class="field-label">City</label>
+                  <input type="text" id="city" th:field="*{city}" maxlength="100" />
+                </div>
+                <div class="form-group">
+                  <label for="state" class="field-label">State</label>
+                  <input type="text" id="state" th:field="*{state}" maxlength="50" />
+                </div>
+                <div class="form-group">
+                  <label for="zipCode" class="field-label">Zip code</label>
+                  <input type="text" id="zipCode" th:field="*{zipCode}" maxlength="20" />
+                </div>
+                <div class="form-group">
+                  <label for="country" class="field-label">Country</label>
+                  <input type="text" id="country" th:field="*{country}" maxlength="50" />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+              <legend>About you</legend>
+              <p class="form-hint">All of this is optional, and it helps us plan classes and events.</p>
+              <div class="form-row">
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="bio" class="field-label">A little about you</label>
+                  <textarea id="bio" th:field="*{bio}"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="occupation" class="field-label">Occupation</label>
+                  <input type="text" id="occupation" th:field="*{occupation}" maxlength="100" />
+                </div>
+                <div class="form-group">
+                  <label for="employer" class="field-label">Employer</label>
+                  <input type="text" id="employer" th:field="*{employer}" maxlength="100" />
+                </div>
+                <div class="form-group">
+                  <label for="yearsInCommunity" class="field-label">Years in the community</label>
+                  <input type="number" id="yearsInCommunity" th:field="*{yearsInCommunity}" min="0" max="200" />
+                </div>
+                <div class="form-group">
+                  <label for="interests" class="field-label">Interests</label>
+                  <input type="text" id="interests" th:field="*{interests}" />
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="priorEducation" class="field-label">Prior education</label>
+                  <input type="text" id="priorEducation" th:field="*{priorEducation}" />
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="priorTamilExperience" class="field-label">Prior Tamil experience</label>
+                  <input type="text" id="priorTamilExperience" th:field="*{priorTamilExperience}" />
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1">
+                  <label for="priorVolunteerExperience" class="field-label">Prior volunteer experience</label>
+                  <input type="text" id="priorVolunteerExperience" th:field="*{priorVolunteerExperience}" />
+                </div>
+              </div>
+            </fieldset>
+
+            <p class="form-hint">
+              Teaching experience and certifications are staff records, so they are added by a school administrator
+              rather than here.
+            </p>
+
+            <div class="form-actions" style="display: flex; align-items: center; gap: 1rem">
+              <button type="submit" class="button">Create parent account</button>
+              <a th:href="@{/parent/login}" class="text-link">Already registered? Sign in</a>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+
+    <script>
+      // Reveal the volunteering areas when the offer is ticked.
+      //
+      // PRESENTATION ONLY. ParentRegistrationService ignores the areas entirely
+      // when wantsToVolunteer is false, so this script cannot create a volunteer
+      // lead -- a crafted POST that ticks areas without the offer still stores
+      // nothing. The server-side rule is the enforcement point; this just avoids
+      // showing six boxes a parent cannot act on yet.
+      //
+      // The initial state is rendered server-side via th:styleappend, so the
+      // areas are already correct without JavaScript.
+      (function () {
+        'use strict';
+        var offer = document.getElementById('wantsToVolunteer');
+        var areas = document.getElementById('volunteer-areas');
+        if (!offer || !areas) return;
+        offer.addEventListener('change', function () {
+          areas.style.display = offer.checked ? 'block' : 'none';
+        });
+      })();
+    </script>
+  </body>
+</html>

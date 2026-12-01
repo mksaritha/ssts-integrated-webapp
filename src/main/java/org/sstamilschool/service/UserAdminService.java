@@ -12,6 +12,7 @@ import org.sstamilschool.model.SstsUser;
 import org.sstamilschool.repository.SstsRoleRepository;
 import org.sstamilschool.repository.SstsUserRepository;
 import org.sstamilschool.util.SchoolTime;
+import org.sstamilschool.util.VolunteerAreas;
 
 /**
  * CRUD for general user administration under the super-admin module.
@@ -64,6 +65,22 @@ public class UserAdminService {
     @Transactional(readOnly = true)
     public List<SstsUser> findAll() {
         return userRepository.findAllForAdmin();
+    }
+
+    /**
+     * Only the users who offered to volunteer. This is what makes the intake
+     * actionable -- without it the answers are readable one form at a time and
+     * nobody is going to open 18 of them.
+     */
+    @Transactional(readOnly = true)
+    public List<SstsUser> findVolunteers() {
+        return userRepository.findAllVolunteersForAdmin();
+    }
+
+    /** How many parents have offered to volunteer, for the list-page count. */
+    @Transactional(readOnly = true)
+    public long countVolunteers() {
+        return userRepository.countByWantsToVolunteerTrue();
     }
 
     /** Loads a user with role joined for the edit form. */
@@ -287,6 +304,14 @@ public class UserAdminService {
         target.setPriorVolunteerExperience(form.getPriorVolunteerExperience());
         target.setCertifications(form.getCertifications());
         target.setInterests(form.getInterests());
+        // Volunteering, same two rules as ParentRegistrationService: the areas are
+        // a detail of the offer, so unticking "wants to volunteer" clears them
+        // rather than orphaning them. validateStored() restates the vocabulary so
+        // this screen cannot store a value the registration screen would refuse.
+        target.setWantsToVolunteer(form.isWantsToVolunteer());
+        target.setVolunteerAreas(form.isWantsToVolunteer()
+                ? VolunteerAreas.validateStored(form.getVolunteerAreas())
+                : null);
 
         if ("parent".equals(form.getUserType())) {
             return;

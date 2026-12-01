@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.sstamilschool.controller.AnnouncementAdminController;
 import org.sstamilschool.model.SstsAnnouncement;
 import org.sstamilschool.service.AnnouncementAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,9 +34,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class AnnouncementAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean AnnouncementAdminService announcementAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @BeforeEach
     void setup() {

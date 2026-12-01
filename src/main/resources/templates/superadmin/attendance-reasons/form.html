@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Attendance Reason | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${reason.id != null} ? 'Edit attendance reason' : 'New attendance reason'">
+            Edit attendance reason
+          </h1>
+          <p>
+            The <code>code</code> is the token an attendance entry records and must be unique; the <code>label</code> is
+            the wording shown on screens. Both are checked server-side as well as here, because a form's
+            <code>required</code> and <code>maxlength</code> are client-side only.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${reason.id != null} ? @{/superadmin/attendance-reasons/{id}(id=${reason.id})} : @{/superadmin/attendance-reasons}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="code">Code</label>
+            <input
+              type="text"
+              id="code"
+              name="code"
+              th:value="${reason.code}"
+              required
+              maxlength="50"
+              placeholder="family_emergency"
+            />
+            <small
+              >The token stored against an attendance entry. Lowercase words joined by underscores, e.g.
+              <code>illness</code>, <code>family_emergency</code>. Must be unique.</small
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="label">Label</label>
+            <input
+              type="text"
+              id="label"
+              name="label"
+              th:value="${reason.label}"
+              required
+              maxlength="100"
+              placeholder="Family Emergency"
+            />
+            <small>The wording shown to staff and parents, e.g. <code>Family Emergency</code>.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" th:checked="${reason.isActive}" />
+              Active
+            </label>
+            <small>Untick to keep the reason out of new entries without losing its history.</small>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${reason.id != null} ? 'Save changes' : 'Create attendance reason'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/attendance-reasons}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -333,6 +333,42 @@
             </label>
           </div>
 
+          <!--
+            Volunteering, kept next to the email opt-in above because the two are
+            deliberately different answers: that box is "email me about
+            volunteering", this one is "I want to help". Unticking the offer CLEARS
+            the areas -- see UserAdminService.copyPerPersonFields -- so an admin who
+            unticks it is not left with orphaned areas.
+
+            The areas are a plain comma-separated text field, matching how
+            `interests` and `certifications` are already edited on this screen,
+            rather than a second copy of the six checkboxes. The vocabulary is
+            enforced in Java by VolunteerAreas.validateStored, which names the
+            valid values in the flash when one is wrong -- so a typo here produces
+            a readable message, not the raw 500 the DB CHECK would otherwise cause.
+          -->
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="wantsToVolunteer" th:checked="${user.wantsToVolunteer}" />
+              Wants to volunteer
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="volunteerAreas">Volunteering areas</label>
+            <input
+              type="text"
+              id="volunteerAreas"
+              name="volunteerAreas"
+              th:value="${user.volunteerAreas}"
+              placeholder="teaching_tamil, events"
+            />
+            <small class="form-hint">
+              Comma-separated. Valid: teaching_tamil, kitchen, events, transport, fundraising, administration. Cleared
+              when "Wants to volunteer" is unticked.
+            </small>
+          </div>
+
           <div class="form-actions">
             <button type="submit" class="button" th:text="${user.id != null} ? 'Save changes' : 'Create user'">
               Save

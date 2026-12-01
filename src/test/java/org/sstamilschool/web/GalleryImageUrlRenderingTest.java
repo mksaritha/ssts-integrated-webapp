@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.controller.PageController;
 import org.sstamilschool.model.SstsGalleryEvent;
 import org.sstamilschool.service.AnnouncementService;
@@ -20,6 +21,7 @@ import org.sstamilschool.service.DonorService;
 import org.sstamilschool.service.EmailService;
 import org.sstamilschool.service.GalleryService;
 import org.sstamilschool.service.TeamService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,6 +51,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class GalleryImageUrlRenderingTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean DonorService donorService;
@@ -58,6 +65,7 @@ class GalleryImageUrlRenderingTest {
     @MockitoBean CalendarService calendarService;
     @MockitoBean GalleryService galleryService;
     @MockitoBean AnnouncementService announcementService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     private static SstsGalleryEvent eventWith(String url) {
         SstsGalleryEvent e = new SstsGalleryEvent();

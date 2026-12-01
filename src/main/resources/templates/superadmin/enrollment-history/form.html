@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Enrollment History | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${history.id != null} ? 'Edit enrollment history' : 'New enrollment history'">
+            Edit enrollment history
+          </h1>
+          <p>
+            One record per enrollment spell. Leave the exit date, reason and type empty for a student who is still
+            enrolled. The exit date cannot be earlier than the entry date.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${history.id != null} ? @{/superadmin/enrollment-history/{id}(id=${history.id})} : @{/superadmin/enrollment-history}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="studentId">Student</label>
+            <select id="studentId" name="studentId" required>
+              <option value="">Select a student</option>
+              <option
+                th:each="student : ${students}"
+                th:value="${student.id}"
+                th:text="${student.firstName + ' ' + student.lastName}"
+                th:selected="${history.student != null and history.student.id == student.id}"
+              >
+                Student
+              </option>
+            </select>
+            <small
+              >The student this enrollment spell belongs to. A student can have more than one record over time.</small
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="entryDate">Entry date</label>
+            <input type="date" id="entryDate" name="entryDate" th:value="${history.entryDate}" required />
+            <small>When the student started at the school. Required.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="exitDate">Exit date</label>
+            <input type="date" id="exitDate" name="exitDate" th:value="${history.exitDate}" />
+            <small
+              >When the student left. Leave empty while they are still enrolled. Cannot be before the entry date.</small
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="exitReasonId">Exit reason</label>
+            <select id="exitReasonId" name="exitReasonId">
+              <option value="">Not set</option>
+              <option
+                th:each="reason : ${reasons}"
+                th:value="${reason.id}"
+                th:text="${reason.label}"
+                th:selected="${history.exitReason != null and history.exitReason.id == reason.id}"
+              >
+                Reason
+              </option>
+            </select>
+            <small>Why the student left, from the enrollment reason list. Optional.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="exitType">Exit type</label>
+            <select id="exitType" name="exitType">
+              <option value="">Not set</option>
+              <option
+                th:each="type : ${exitTypes}"
+                th:value="${type}"
+                th:text="${type}"
+                th:selected="${history.exitType != null and history.exitType == type}"
+              >
+                withdrawal
+              </option>
+            </select>
+            <small>
+              Optional. The database allows only <code>withdrawal</code>, <code>transfer</code> or
+              <code>graduation</code>.
+            </small>
+          </div>
+
+          <div class="form-group">
+            <label for="previousSchool">Previous school</label>
+            <input
+              type="text"
+              id="previousSchool"
+              name="previousSchool"
+              th:value="${history.previousSchool}"
+              maxlength="255"
+              placeholder="Name of the school the student came from"
+            />
+            <small>Where the student attended before joining, when they transferred in. Optional.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes" rows="4" th:text="${history.notes}"></textarea>
+            <small>Anything worth recording about this enrollment. Optional.</small>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${history.id != null} ? 'Save changes' : 'Create enrollment record'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/enrollment-history}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

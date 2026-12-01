@@ -21,6 +21,52 @@
 -- these tables, and keep schema and entity in step.
 --
 -- ------------------------------------------------------------------
+-- ADDING A COLUMN TO AN EXISTING TABLE -- THE ONE EXCEPTION
+-- ------------------------------------------------------------------
+-- This file cannot add a column to a table that already exists: the CREATE TABLE
+-- is a silent no-op against a live table, so re-running it after editing the
+-- declaration below changes NOTHING for that table. A brand new TABLE is the easy
+-- case (CREATE TABLE IF NOT EXISTS creates it). A new COLUMN on an existing table
+-- is not, and there is no third SQL file to put a migration in.
+--
+-- So: the declaration in this file is the FINAL shape, and an environment whose
+-- table predates the change needs the ALTER run against it directly, ONCE, before
+-- the build that maps the new column is deployed. Apply exactly this:
+--
+--   ALTER TABLE ssts_users ADD COLUMN IF NOT EXISTS wants_to_volunteer boolean NOT NULL DEFAULT false;
+--   ALTER TABLE ssts_users ADD COLUMN IF NOT EXISTS volunteer_areas text;
+--   ALTER TABLE ssts_users DROP CONSTRAINT IF EXISTS chk_ssts_users_volunteer_areas;
+--   ALTER TABLE ssts_users ADD CONSTRAINT chk_ssts_users_volunteer_areas CHECK (
+--       volunteer_areas IS NULL
+--       OR volunteer_areas ~ '^(teaching_tamil|kitchen|events|transport|fundraising|administration)(, (teaching_tamil|kitchen|events|transport|fundraising|administration))*$'
+--   );
+--
+-- It is written idempotently (IF NOT EXISTS / DROP IF EXISTS) so re-running it is
+-- harmless. It was applied to the dev database (Supabase) on 2026-10-02 and the
+-- constraint's 15 accept/reject cases were verified against real Postgres.
+--
+-- Note the ordering trap: `validate` checks COLUMNS but NOT constraints, so a
+-- deploy that skipped the ADD CONSTRAINT would start cleanly and only fail later,
+-- at INSERT time, as a 500. That is why the CHECK is in the same list as the
+-- columns rather than being left to "someday".
+--
+-- The same pattern applies when a CHECK regex needs to widen: the CREATE TABLE
+-- above is the final shape, and an existing database needs the DROP+ADD run once.
+-- Example: module_key was tightened to allow hyphens for new modules such as
+-- attendance-reasons and test-scores.
+--
+--   ALTER TABLE ssts_feature_flags DROP CONSTRAINT IF EXISTS chk_ssts_feature_flags_module_key;
+--   ALTER TABLE ssts_feature_flags ADD CONSTRAINT chk_ssts_feature_flags_module_key CHECK (
+--       module_key ~ '^[a-z][a-z0-9_-]*$'
+--   );
+--
+-- The same applies to a master-data column added to an existing table. A
+-- schedule's withdrawal is recorded by flipping is_active, exactly like
+-- ssts_sections and ssts_doctors, so ssts_schedules carries it too:
+--
+--   ALTER TABLE ssts_schedules ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+--
+-- ------------------------------------------------------------------
 -- ENTITY-BACKED TABLES vs SCHEMA-ONLY TABLES -- READ THIS FIRST
 -- ------------------------------------------------------------------
 -- Nine tables are mapped by a JPA @Entity: ssts_roles, ssts_users,
@@ -190,6 +236,12 @@ CREATE TABLE IF NOT EXISTS ssts_users (
     last_date date,
     receive_newsletter boolean NOT NULL DEFAULT true,
     receive_volunteer_updates boolean NOT NULL DEFAULT true,
+    -- Parent volunteering intake. wants_to_volunteer is an OFFER OF HELP and is
+    -- deliberately separate from receive_volunteer_updates, which is only a
+    -- marketing opt-in. volunteer_areas is a comma-separated subset of the
+    -- vocabulary fixed by chk_ssts_users_volunteer_areas below.
+    wants_to_volunteer boolean NOT NULL DEFAULT false,
+    volunteer_areas text,
     is_active boolean NOT NULL DEFAULT true,
     email_verified boolean NOT NULL DEFAULT false,
     last_login timestamp(6) without time zone,
@@ -243,7 +295,17 @@ CREATE TABLE IF NOT EXISTS ssts_users (
     CONSTRAINT chk_ssts_users_phone CHECK (
         phone IS NULL OR btrim(phone) = '' OR phone ~ '^[0-9+(). -]{7,25}$'
     ),
-    CONSTRAINT chk_ssts_users_dates CHECK (last_date IS NULL OR joining_date IS NULL OR last_date >= joining_date)
+    CONSTRAINT chk_ssts_users_dates CHECK (last_date IS NULL OR joining_date IS NULL OR last_date >= joining_date),
+    -- The volunteering-area vocabulary, stated ONCE here and enforced exactly.
+    -- Each comma-separated token must be one of the six allowed slugs, so a
+    -- <select> offering four values is not what protects the column -- the
+    -- database is. VolunteerAreas (Java) re-states the same list so a bad value
+    -- becomes a readable message instead of a raw 500, and
+    -- VolunteerAreasVocabularyTest fails if these two ever drift apart.
+    CONSTRAINT chk_ssts_users_volunteer_areas CHECK (
+        volunteer_areas IS NULL
+        OR volunteer_areas ~ '^(teaching_tamil|kitchen|events|transport|fundraising|administration)(, (teaching_tamil|kitchen|events|transport|fundraising|administration))*$'
+    )
 );
 
 COMMENT ON TABLE ssts_users IS
@@ -1104,3 +1166,647 @@ CREATE INDEX IF NOT EXISTS idx_ssts_donations_donor ON ssts_donations (donor_id)
 -- The reports and the donations list both ask for "newest first" and often
 -- "this financial year", which is a date range.
 CREATE INDEX IF NOT EXISTS idx_ssts_donations_donated_on ON ssts_donations (donated_on DESC);
+
+
+
+-- ==========================================================================
+-- ATTENDANCE LOOKUPS AND CONFIG
+-- ==========================================================================
+
+-- ------------------------------------------------------------------
+-- Attendance statuses -- the vocabulary a teacher assigns to a student.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_attendance_statuses (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    code character varying(50) NOT NULL,
+    label character varying(100) NOT NULL,
+    sort_order integer NOT NULL DEFAULT 0,
+    is_excused boolean NOT NULL DEFAULT false,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_attendance_statuses_code UNIQUE (code),
+    CONSTRAINT chk_ssts_attendance_statuses_code_not_blank CHECK (btrim(code) <> ''),
+    CONSTRAINT chk_ssts_attendance_statuses_label_not_blank CHECK (btrim(label) <> ''),
+    CONSTRAINT chk_ssts_attendance_statuses_sort_order CHECK (sort_order >= 0)
+);
+
+COMMENT ON TABLE ssts_attendance_statuses IS
+    'Vocabulary for daily attendance: present, absent (excused/unexcused), '
+    'tardy, early dismissal, field trip. is_excused drives the truancy count.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_statuses_active ON ssts_attendance_statuses(is_active);
+
+
+-- ------------------------------------------------------------------
+-- Attendance reasons -- why an absence or tardy happened.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_attendance_reasons (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    code character varying(50) NOT NULL,
+    label character varying(100) NOT NULL,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_attendance_reasons_code UNIQUE (code),
+    CONSTRAINT chk_ssts_attendance_reasons_code_not_blank CHECK (btrim(code) <> ''),
+    CONSTRAINT chk_ssts_attendance_reasons_label_not_blank CHECK (btrim(label) <> '')
+);
+
+COMMENT ON TABLE ssts_attendance_reasons IS
+    'Reasons for non-present statuses: illness, vacation, medical, religious, '
+    'family_emergency, other.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_reasons_active ON ssts_attendance_reasons(is_active);
+
+
+-- ------------------------------------------------------------------
+-- Enrollment reasons -- why a student entered or left the school.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_enrollment_reasons (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    code character varying(50) NOT NULL,
+    label character varying(100) NOT NULL,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_enrollment_reasons_code UNIQUE (code),
+    CONSTRAINT chk_ssts_enrollment_reasons_code_not_blank CHECK (btrim(code) <> ''),
+    CONSTRAINT chk_ssts_enrollment_reasons_label_not_blank CHECK (btrim(label) <> '')
+);
+
+COMMENT ON TABLE ssts_enrollment_reasons IS
+    'Exit-type vocabulary: new_enrollment, transfer_in, transfer_out, '
+    'withdrawal, graduation.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_enrollment_reasons_active ON ssts_enrollment_reasons(is_active);
+
+
+-- ------------------------------------------------------------------
+-- Truancy rules -- configurable Georgia-aligned thresholds.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_truancy_rules (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    min_age integer NOT NULL DEFAULT 6,
+    max_age integer NOT NULL DEFAULT 16,
+    threshold_days integer NOT NULL DEFAULT 10,
+    threshold_period_days integer NOT NULL DEFAULT 30,
+    notification_enabled boolean NOT NULL DEFAULT true,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_ssts_truancy_rules_min_age CHECK (min_age >= 0),
+    CONSTRAINT chk_ssts_truancy_rules_max_age CHECK (max_age > min_age),
+    CONSTRAINT chk_ssts_truancy_rules_threshold_days CHECK (threshold_days > 0),
+    CONSTRAINT chk_ssts_truancy_rules_threshold_period CHECK (threshold_period_days > 0)
+);
+
+COMMENT ON TABLE ssts_truancy_rules IS
+    'Configurable truancy thresholds. Default: ages 6-16, 10 unexcused days '
+    'in a 30-day window triggers a flag. Admin-editable; the attendance '
+    'service reads the single active row.';
+
+
+-- ==========================================================================
+-- SIS: ENROLLMENT HISTORY
+-- ==========================================================================
+
+CREATE TABLE IF NOT EXISTS ssts_enrollment_history (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    student_id bigint NOT NULL,
+    entry_date date NOT NULL,
+    exit_date date,
+    exit_reason_id bigint,
+    exit_type character varying(50),
+    previous_school character varying(255),
+    notes text,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_enrollment_history_student FOREIGN KEY (student_id)
+        REFERENCES ssts_students (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_enrollment_history_reason FOREIGN KEY (exit_reason_id)
+        REFERENCES ssts_enrollment_reasons (id) ON DELETE SET NULL,
+    CONSTRAINT chk_ssts_enrollment_history_exit_dates CHECK (exit_date IS NULL OR exit_date >= entry_date),
+    CONSTRAINT chk_ssts_enrollment_history_exit_type CHECK (
+        exit_type IS NULL OR exit_type IN ('withdrawal', 'transfer', 'graduation')
+    )
+);
+
+COMMENT ON TABLE ssts_enrollment_history IS
+    'One row per enrollment spell. Tracks entry, exit reason/type, and '
+    'previous school. exit_reason_id is nullable because an active student '
+    'has not exited yet.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_enrollment_history_student ON ssts_enrollment_history(student_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_enrollment_history_dates ON ssts_enrollment_history(entry_date, exit_date);
+
+
+-- ==========================================================================
+-- ACADEMICS: SCHEDULING, GRADEBOOK, TRANSCRIPTS
+-- ==========================================================================
+
+-- ------------------------------------------------------------------
+-- Grading periods -- the academic calendar for grading.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_grading_periods (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    academic_year character varying(9) NOT NULL,
+    term character varying(50) NOT NULL,
+    name character varying(100) NOT NULL,
+    start_date date NOT NULL,
+    end_date date NOT NULL,
+    is_closed boolean NOT NULL DEFAULT false,
+    closed_at timestamp(6) without time zone,
+    closed_by bigint,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_grading_periods_closed_by FOREIGN KEY (closed_by)
+        REFERENCES ssts_users (id) ON DELETE SET NULL,
+    CONSTRAINT chk_ssts_grading_periods_academic_year CHECK (academic_year ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT chk_ssts_grading_periods_dates CHECK (end_date >= start_date),
+    CONSTRAINT chk_ssts_grading_periods_term_not_blank CHECK (btrim(term) <> ''),
+    CONSTRAINT chk_ssts_grading_periods_name_not_blank CHECK (btrim(name) <> '')
+);
+
+COMMENT ON TABLE ssts_grading_periods IS
+    'Terms/semesters/grading periods. academic_year uses the same YYYY-YYYY '
+    'format as ssts_calendar_events and ssts_grades. is_closed locks the '
+    'gradebook for that period; admin can override.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_grading_periods_year_term ON ssts_grading_periods(academic_year, term);
+
+
+-- ------------------------------------------------------------------
+-- Courses -- the catalog.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_courses (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    code character varying(20) NOT NULL,
+    name character varying(100) NOT NULL,
+    subject character varying(100) NOT NULL,
+    credits numeric(4,2) NOT NULL DEFAULT 1.00,
+    level character varying(50),
+    prerequisites text,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_courses_code UNIQUE (code),
+    CONSTRAINT chk_ssts_courses_code_not_blank CHECK (btrim(code) <> ''),
+    CONSTRAINT chk_ssts_courses_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT chk_ssts_courses_subject_not_blank CHECK (btrim(subject) <> ''),
+    CONSTRAINT chk_ssts_courses_credits CHECK (credits > 0)
+);
+
+COMMENT ON TABLE ssts_courses IS
+    'Course catalog. code is the short identifier (e.g. MTH101); prerequisites '
+    'is free-text because the vocabulary is school-specific and changes rarely.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_courses_active ON ssts_courses(is_active);
+
+
+-- ------------------------------------------------------------------
+-- Sections -- a course in a room, taught by a teacher, in a period.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_sections (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    course_id bigint NOT NULL,
+    teacher_id bigint NOT NULL,
+    room character varying(50) NOT NULL,
+    period integer NOT NULL,
+    capacity integer NOT NULL,
+    academic_year character varying(9) NOT NULL,
+    term character varying(50) NOT NULL,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_sections_course FOREIGN KEY (course_id)
+        REFERENCES ssts_courses (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_sections_teacher FOREIGN KEY (teacher_id)
+        REFERENCES ssts_users (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_ssts_sections_academic_year CHECK (academic_year ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT chk_ssts_sections_period CHECK (period > 0),
+    CONSTRAINT chk_ssts_sections_capacity CHECK (capacity > 0),
+    CONSTRAINT chk_ssts_sections_room_not_blank CHECK (btrim(room) <> ''),
+    CONSTRAINT chk_ssts_sections_term_not_blank CHECK (btrim(term) <> '')
+);
+
+COMMENT ON TABLE ssts_sections IS
+    'A scheduled offering of a course. teacher_id references ssts_users and '
+    'must be user_type staff; the application enforces that, the FK cannot.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_sections_course ON ssts_sections(course_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_sections_teacher ON ssts_sections(teacher_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_sections_year_term ON ssts_sections(academic_year, term);
+
+
+-- ==========================================================================
+-- ATTENDANCE
+-- ==========================================================================
+
+-- ------------------------------------------------------------------
+-- Attendance sessions -- a teacher opens attendance for a section on a
+-- given date (and optionally a period). One session per section per date
+-- per period; daily mode leaves period NULL.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_attendance_sessions (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    section_id bigint NOT NULL,
+    session_date date NOT NULL,
+    period integer,
+    attendance_mode character varying(20) NOT NULL DEFAULT 'daily',
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_attendance_sessions_section FOREIGN KEY (section_id)
+        REFERENCES ssts_sections (id) ON DELETE RESTRICT,
+    CONSTRAINT uq_ssts_attendance_sessions_section_date_period UNIQUE (section_id, session_date, period),
+    CONSTRAINT chk_ssts_attendance_sessions_mode CHECK (attendance_mode IN ('weekly', 'daily', 'by_period')),
+    CONSTRAINT chk_ssts_attendance_sessions_period CHECK (period IS NULL OR period > 0)
+);
+
+COMMENT ON TABLE ssts_attendance_sessions IS
+    'One attendance-taking event per section per date (and period). '
+    'attendance_mode: weekly (one mark for the week), daily, by_period.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_sessions_section_date ON ssts_attendance_sessions(section_id, session_date);
+
+
+-- ------------------------------------------------------------------
+-- Attendance entries -- one per student per session. The actual mark.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_attendance_entries (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    session_id bigint NOT NULL,
+    student_id bigint NOT NULL,
+    status_id bigint NOT NULL,
+    reason_id bigint,
+    notes text,
+    is_excused boolean NOT NULL DEFAULT false,
+    parent_notified boolean NOT NULL DEFAULT false,
+    recorded_by bigint NOT NULL,
+    recorded_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_attendance_entries_session FOREIGN KEY (session_id)
+        REFERENCES ssts_attendance_sessions (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ssts_attendance_entries_student FOREIGN KEY (student_id)
+        REFERENCES ssts_students (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_attendance_entries_status FOREIGN KEY (status_id)
+        REFERENCES ssts_attendance_statuses (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_attendance_entries_reason FOREIGN KEY (reason_id)
+        REFERENCES ssts_attendance_reasons (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ssts_attendance_entries_recorded_by FOREIGN KEY (recorded_by)
+        REFERENCES ssts_users (id) ON DELETE RESTRICT,
+    CONSTRAINT uq_ssts_attendance_entries_session_student UNIQUE (session_id, student_id)
+);
+
+COMMENT ON TABLE ssts_attendance_entries IS
+    'One row per student per session. is_excused is derived from the linked '
+    'status but stored here so an edit can override it. parent_notified tracks '
+    'whether the unexcused-absence notification fired.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_entries_session ON ssts_attendance_entries(session_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_entries_student ON ssts_attendance_entries(student_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_entries_status ON ssts_attendance_entries(status_id);
+
+
+-- ------------------------------------------------------------------
+-- Attendance audit -- every edit to an attendance entry is recorded here.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_attendance_audit (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    entry_id bigint NOT NULL,
+    old_status_id bigint,
+    new_status_id bigint NOT NULL,
+    changed_by bigint NOT NULL,
+    change_reason text NOT NULL,
+    changed_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_attendance_audit_entry FOREIGN KEY (entry_id)
+        REFERENCES ssts_attendance_entries (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ssts_attendance_audit_old_status FOREIGN KEY (old_status_id)
+        REFERENCES ssts_attendance_statuses (id) ON DELETE SET NULL,
+    CONSTRAINT fk_ssts_attendance_audit_new_status FOREIGN KEY (new_status_id)
+        REFERENCES ssts_attendance_statuses (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_attendance_audit_changed_by FOREIGN KEY (changed_by)
+        REFERENCES ssts_users (id) ON DELETE RESTRICT
+);
+
+COMMENT ON TABLE ssts_attendance_audit IS
+    'Append-only log of every attendance edit. old_status_id is nullable '
+    'because the first record of a newly-created entry has no previous state.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_audit_entry ON ssts_attendance_audit(entry_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_attendance_audit_changed_at ON ssts_attendance_audit(changed_at DESC);
+
+
+
+
+
+-- ------------------------------------------------------------------
+-- Assignment categories -- Homework, Quiz, Test, Project, etc.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_assignment_categories (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name character varying(100) NOT NULL,
+    default_weight numeric(5,2) NOT NULL DEFAULT 1.00,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_assignment_categories_name UNIQUE (name),
+    CONSTRAINT chk_ssts_assignment_categories_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT chk_ssts_assignment_categories_default_weight CHECK (default_weight > 0)
+);
+
+COMMENT ON TABLE ssts_assignment_categories IS
+    'Gradebook category vocabulary: Homework, Quiz, Test, Project, Participation. '
+    'default_weight is the school-wide baseline; individual assignments override.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_assignment_categories_active ON ssts_assignment_categories(is_active);
+
+
+-- ------------------------------------------------------------------
+-- Assignments -- a piece of work in a section.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_assignments (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    section_id bigint NOT NULL,
+    title character varying(255) NOT NULL,
+    description text,
+    due_date timestamp(6) without time zone,
+    max_points numeric(6,2) NOT NULL,
+    category_id bigint NOT NULL,
+    weight numeric(5,2) NOT NULL DEFAULT 1.00,
+    is_published boolean NOT NULL DEFAULT false,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_assignments_section FOREIGN KEY (section_id)
+        REFERENCES ssts_sections (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ssts_assignments_category FOREIGN KEY (category_id)
+        REFERENCES ssts_assignment_categories (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_ssts_assignments_title_not_blank CHECK (btrim(title) <> ''),
+    CONSTRAINT chk_ssts_assignments_max_points CHECK (max_points > 0),
+    CONSTRAINT chk_ssts_assignments_weight CHECK (weight > 0)
+);
+
+COMMENT ON TABLE ssts_assignments IS
+    'A teacher-created assignment within a section. is_published controls '
+    'parent/student portal visibility (ACA-08).';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_assignments_section ON ssts_assignments(section_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_assignments_category ON ssts_assignments(category_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_assignments_due_date ON ssts_assignments(due_date);
+
+
+-- ------------------------------------------------------------------
+-- Grading scales -- configurable letter-grade boundaries and GPA rules.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_grading_scales (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name character varying(100) NOT NULL,
+    min_a numeric(5,2) NOT NULL,
+    min_b numeric(5,2) NOT NULL,
+    min_c numeric(5,2) NOT NULL,
+    min_d numeric(5,2) NOT NULL,
+    is_weighted boolean NOT NULL DEFAULT false,
+    is_default boolean NOT NULL DEFAULT false,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_ssts_grading_scales_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT chk_ssts_grading_scales_min_a CHECK (min_a > min_b),
+    CONSTRAINT chk_ssts_grading_scales_min_b CHECK (min_b > min_c),
+    CONSTRAINT chk_ssts_grading_scales_min_c CHECK (min_c > min_d)
+);
+
+COMMENT ON TABLE ssts_grading_scales IS
+    'Configurable grade boundaries (ACA-06). is_weighted selects the GPA '
+    'calculation method. The active default scale is used for report cards '
+    'and transcripts.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_grading_scales_active_default ON ssts_grading_scales(is_active, is_default);
+
+
+
+-- ------------------------------------------------------------------
+-- Assignment grades -- one per student per assignment. The gradebook.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_assignment_grades (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    student_id bigint NOT NULL,
+    assignment_id bigint NOT NULL,
+    points numeric(6,2),
+    comments text,
+    submitted_at timestamp(6) without time zone,
+    modified_at timestamp(6) without time zone,
+    modified_by bigint,
+    modify_reason text,
+    is_locked boolean NOT NULL DEFAULT false,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_assignment_grades_student FOREIGN KEY (student_id)
+        REFERENCES ssts_students (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_assignment_grades_assignment FOREIGN KEY (assignment_id)
+        REFERENCES ssts_assignments (id) ON DELETE CASCADE,
+    CONSTRAINT fk_ssts_assignment_grades_modified_by FOREIGN KEY (modified_by)
+        REFERENCES ssts_users (id) ON DELETE SET NULL,
+    CONSTRAINT uq_ssts_assignment_grades_student_assignment UNIQUE (student_id, assignment_id),
+    CONSTRAINT chk_ssts_assignment_grades_points CHECK (points IS NULL OR points >= 0)
+);
+
+COMMENT ON TABLE ssts_assignment_grades IS
+    'The gradebook row. is_locked prevents edits after the grading period '
+    'closes (ACA-12); modified_at/modified_by/modify_reason is the audit '
+    'trail (ACA-11).';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_assignment_grades_student ON ssts_assignment_grades(student_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_assignment_grades_assignment ON ssts_assignment_grades(assignment_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_assignment_grades_locked ON ssts_assignment_grades(is_locked) WHERE is_locked = true;
+
+
+-- ------------------------------------------------------------------
+-- Student schedules -- which section a student is enrolled in.
+--
+-- is_active is master data, so a withdrawn enrolment is retired by flipping it
+-- rather than deleted: the unique constraint below is part of the term's
+-- history, and RESTRICT on both join columns means a delete would fight the
+-- gradebook anyway. An environment created before this column needs the
+-- idempotent ALTER recorded in the header exception block above.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_schedules (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    student_id bigint NOT NULL,
+    section_id bigint NOT NULL,
+    academic_year character varying(9) NOT NULL,
+    term character varying(50) NOT NULL,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_schedules_student FOREIGN KEY (student_id)
+        REFERENCES ssts_students (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_schedules_section FOREIGN KEY (section_id)
+        REFERENCES ssts_sections (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_ssts_schedules_academic_year CHECK (academic_year ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT chk_ssts_schedules_term_not_blank CHECK (btrim(term) <> ''),
+    CONSTRAINT uq_ssts_schedules_student_section_term UNIQUE (student_id, section_id, academic_year, term)
+);
+
+COMMENT ON TABLE ssts_schedules IS
+    'Student-to-section enrollment. The unique constraint prevents a student '
+    'being added to the same section twice in one term.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_schedules_student_term ON ssts_schedules(student_id, academic_year, term);
+CREATE INDEX IF NOT EXISTS idx_ssts_schedules_section ON ssts_schedules(section_id);
+
+
+-- ------------------------------------------------------------------
+-- Test types -- vocabulary for standardized tests.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_test_types (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name character varying(100) NOT NULL,
+    description text,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_test_types_name UNIQUE (name),
+    CONSTRAINT chk_ssts_test_types_name_not_blank CHECK (btrim(name) <> '')
+);
+
+COMMENT ON TABLE ssts_test_types IS
+    'Standardized test vocabulary: SAT, ACT, State Assessment, etc.';
+
+
+-- ------------------------------------------------------------------
+-- Test scores -- one row per student per test sitting.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_test_scores (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    student_id bigint NOT NULL,
+    test_type_id bigint NOT NULL,
+    test_date date NOT NULL,
+    score numeric(6,2) NOT NULL,
+    max_score numeric(6,2) NOT NULL DEFAULT 100.00,
+    uploaded_file character varying(500),
+    notes text,
+    recorded_by bigint NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT fk_ssts_test_scores_student FOREIGN KEY (student_id)
+        REFERENCES ssts_students (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_test_scores_test_type FOREIGN KEY (test_type_id)
+        REFERENCES ssts_test_types (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_ssts_test_scores_recorded_by FOREIGN KEY (recorded_by)
+        REFERENCES ssts_users (id) ON DELETE RESTRICT,
+    CONSTRAINT chk_ssts_test_scores_score CHECK (score >= 0 AND score <= max_score),
+    CONSTRAINT chk_ssts_test_scores_max_score CHECK (max_score > 0)
+);
+
+COMMENT ON TABLE ssts_test_scores IS
+    'Standardized test results. uploaded_file stores the path to an uploaded '
+    'result PDF/image; manual entry leaves it NULL. ACA-14.';
+
+CREATE INDEX IF NOT EXISTS idx_ssts_test_scores_student ON ssts_test_scores(student_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_test_scores_test_type ON ssts_test_scores(test_type_id);
+CREATE INDEX IF NOT EXISTS idx_ssts_test_scores_date ON ssts_test_scores(test_date DESC);
+
+
+-- ------------------------------------------------------------------
+-- Honor roll rules -- configurable thresholds for academic honors.
+-- ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS ssts_honor_roll_rules (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    name character varying(100) NOT NULL,
+    min_gpa numeric(3,2) NOT NULL,
+    min_grade_percentage numeric(5,2),
+    is_weighted boolean NOT NULL DEFAULT false,
+    is_active boolean NOT NULL DEFAULT true,
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT chk_ssts_honor_roll_rules_name_not_blank CHECK (btrim(name) <> ''),
+    CONSTRAINT chk_ssts_honor_roll_rules_min_gpa CHECK (min_gpa >= 0 AND min_gpa <= 5.0),
+    CONSTRAINT chk_ssts_honor_roll_rules_min_grade CHECK (
+        min_grade_percentage IS NULL OR (min_grade_percentage >= 0 AND min_grade_percentage <= 100)
+    )
+);
+
+COMMENT ON TABLE ssts_honor_roll_rules IS
+    'Configurable honor-roll thresholds (ACA-13). min_gpa is required; '
+    'min_grade_percentage is an alternative for standards-based grading.';
+
+-- ==========================================================================
+-- Feature flags: which UI modules are RELEASED to users.
+--
+-- A module is released only when it is completely ready, so readiness and
+-- visibility are two separate columns and the release is the one that implies
+-- the other. is_enabled alone would let a half-built screen be switched on;
+-- readiness alone would need the app to guess what "ready" means.
+--
+-- module_key is the same token as the /superadmin/<key> URL segment, which is
+-- what lets the gate work from the request path with no per-controller code.
+-- ==========================================================================
+CREATE TABLE IF NOT EXISTS ssts_feature_flags (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    -- Matches the URL segment under /superadmin/, so the gate is a lookup and
+    -- not a hand-maintained map. Same shape rule as ssts_roles.name, for the
+    -- same reason: it becomes an identifier.
+    module_key character varying(50) NOT NULL,
+    display_name character varying(100) NOT NULL,
+    -- development -> being built; ready -> finished but not switched on;
+    -- released -> what is_enabled means. Adding a state is a migration.
+    readiness character varying(20) NOT NULL DEFAULT 'development',
+    is_enabled boolean NOT NULL DEFAULT false,
+    notes character varying(255),
+    created_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp(6) without time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_ssts_feature_flags_module_key UNIQUE (module_key),
+    CONSTRAINT chk_ssts_feature_flags_module_key CHECK (module_key ~ '^[a-z][a-z0-9_-]*$'),
+    CONSTRAINT chk_ssts_feature_flags_readiness CHECK (readiness IN ('development', 'ready', 'released')),
+    -- THE RULE: a module cannot be switched on before it is released. This is
+    -- what "release only when completely ready" means, enforced by the database
+    -- rather than by whoever runs the UPDATE.
+    CONSTRAINT chk_ssts_feature_flags_enable_requires_release CHECK (NOT is_enabled OR readiness = 'released'),
+    CONSTRAINT chk_ssts_feature_flags_display_name CHECK (btrim(display_name) <> '')
+);
+
+COMMENT ON TABLE ssts_feature_flags IS
+    'Per-module release switches. is_enabled drives the nav entry, the '
+    '/superadmin card and the URL gate; readiness records why, and a CHECK '
+    'forbids enabling a module that is not released.';
+
+-- The gate's per-request lookup ("is this module_key released?") is served by
+-- the UNIQUE constraint's own index above, so no extra index is declared here.
+-- The other query -- the released set, for the nav and the cards -- is a scan of
+-- this table, which holds one row per module and never more than a handful.
+-- Indexing it would be an index nobody reads; that is deliberate, not an
+-- oversight. (Same reasoning as the uncached announcements read in AGENTS.md.)
+
+-- ==========================================================================
+-- ALTER TABLE statements for columns added after initial schema creation.
+-- These are idempotent (IF NOT EXISTS) and safe to re-run.
+-- ==========================================================================
+
+ALTER TABLE ssts_assignments ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+
+ALTER TABLE ssts_courses ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE ssts_sections ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;

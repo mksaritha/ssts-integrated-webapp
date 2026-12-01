@@ -6,6 +6,9 @@ pages (home/about/team/calendar/gallery) plus authenticated dashboards for
 admin/staff, volunteers, and parents, and a `/superadmin/**` module space for
 the nine admin CRUD/report screens. Single Gradle module, deployed via Docker to
 Render (Postgres backend).
+- **This file is the normative rule set.** Dated incident histories and
+  measurement forensics live in `docs/decisions/` (index: its README) -- follow
+  the rule here, read there when the why matters.
 
 ## Stack
 - Java 21 (Gradle toolchain), Gradle Groovy DSL, single module
@@ -35,6 +38,8 @@ Render (Postgres backend).
   `//` comments -- strip them before strict JSON parsing) and injects those vars
   into the forked JVM. **It overrides any env vars you pass, and those point at
   PRODUCTION -- see Gotchas.**
+- Run (script): `./scripts/run-dev.sh` does the same `launch.json` -> env
+  injection (via python3) and then execs `./gradlew bootRun`.
 - Build jar `./gradlew build` | tests `./gradlew test` | one class
   `./gradlew test --tests "org.sstamilschool.service.TeamServiceCacheTest"`
 - Apply schema: `./gradlew executeSchema` (needs DB_HOST/DB_NAME/DB_USERNAME/
@@ -51,16 +56,40 @@ Render (Postgres backend).
 - Docker: `docker compose up --build` (multi-stage eclipse-temurin:21; passes
   SPRING_PROFILES_ACTIVE, default dev)
 
+## CI/CD & deploy
+- There is exactly ONE workflow: `.github/workflows/docker-publish.yml`:
+  - Push to `main` builds the Docker image (**linux/amd64 only**, GHA layer
+    cache) and pushes it to GHCR tagged `latest` + commit-sha.
+  - A `v*.*.*` tag additionally gets semver tags (`1.2.3`, `1.2`, `1`) and a
+    GitHub Release with generated notes (`workflow_dispatch` also supported).
+  - **There is NO test or lint job in CI.** A green workflow only proves the
+    image builds -- it does NOT mean `./gradlew test` or `npm run lint` passed.
+    Run both locally before pushing.
+  - There is no deploy step in CI; Render pulls the image/build per its own
+    settings.
+- **PRE-DEPLOY schema discipline lives in `## Database`**: there is no
+  Flyway/Liquibase and prod runs `ddl-auto=validate`, so apply `sql/schema.sql`
+  (and `sql/data.sql` for seeds) to production BEFORE deploying a build that
+  references new tables/columns, or the context fails to start.
+
 ## Structure map
 ```
 src/main/java/org/sstamilschool/
   SstsIntegratedWebappApplication.java  -- entry point
-  config/         -- SecurityConfig, CacheConfig, RoleAwareAuthenticationSuccessHandler
-  controller/     -- thin. Page/Dashboard/Login/CommonModelAdvice + the nine
-                     /superadmin/** controllers (URL-guarded + @PreAuthorize)
+    config/         -- SecurityConfig, CacheConfig, RoleAwareAuthenticationSuccessHandler,
+                       LoginPageAwareFailureHandler (routes a failed login back to the
+                       parent vs staff form), FeatureFlagAuthorizationManager
+                       (per-module release gate)
+  controller/     -- thin. Page/Dashboard/Login/CommonModelAdvice + ParentAuth
+                     (/parent/login, /parent/register) + ParentPortal
+                     (/parent/volunteering) + CacheAdminController +
+                     SuperAdminController, plus the nine /superadmin/**
+                     controllers (URL-guarded + @PreAuthorize)
   service/        -- business logic; @Transactional and @Cacheable live here
   repository/     -- Spring Data JPA interfaces (SstsXxxRepository)
-  model/          -- JPA @Entity classes (SstsUser implements UserDetails directly)
+  model/          -- JPA @Entity classes (SstsUser implements UserDetails directly).
+                     DEAD CODE: SstsUserSession and SstsLoginAttempt are entities
+                     whose tables NOTHING writes -- do not build features on them.
   dto/            -- 4: RegisterRequest, CalendarView, ReportsView, DonorCard
                      (the public carousel's 4-field view of a donor, so the JSON
                      payload cannot publish notes/seedKey/timestamps).
@@ -152,6 +181,93 @@ These are the decisions most likely to look like mistakes to a future agent.
     Do not add an `address_line2` column without deciding whether the existing
     single-line values need splitting -- that is a schema change plus a
     migration for every environment.
+  - **Parent volunteering intake: `wants_to_volunteer` and `volunteer_areas` on
+    `ssts_users`.** Added 2026-10-02.
+    - **`wants_to_volunteer` is NOT `receive_volunteer_updates`.** The pre-existing
+      column means "email me about volunteering" (a marketing opt-in); the new one
+      is "I want to help". They were conflated until this change, which loses both
+      answers -- a parent who wants to help may want no email, and one who wants the
+      email may not want to help. Do not merge them back, and do not rename the old
+      one to reuse it: `RegisterRequest` defaults the email opt-in to FALSE and
+      `SstsUser` defaults it to TRUE, so merging would also silently opt new users in.
+    - **`volunteer_areas` is a comma-separated String, NOT a join table.** The
+      vocabulary is six fixed slugs (`teaching_tamil`, `kitchen`, `events`,
+      `transport`, `fundraising`, `administration`), so normalising them into rows
+      would add a second entity, repository and migration to store data that is
+      never queried by relationship. Separator is `", "` -- `VolunteerAreas.SEPARATOR`
+      -- and the CHECK regex hard-codes it.
+    - **The slug vocabulary is stated THREE times and only a test keeps them
+      aligned:** `VolunteerAreas` (Java), `chk_ssts_users_volunteer_areas` (SQL), and
+      the form's `th:each` (which iterates the Java map, so it cannot drift from
+      that one). `VolunteerAreasTest` TRANSCRIBES the Postgres regex and asserts both
+      directions -- Java offers nothing the CHECK rejects, and the CHECK admits
+      nothing Java cannot produce. Its 15 accept/reject cases were cross-checked
+      against real Postgres on 2026-10-02 and all agreed. This is the same defence
+      `DonorPathConstraintTest` gives the donor CHECKs, and for the same reason: a
+      CHECK is invisible to the rest of the suite, which mocks every repository.
+      **If you change the vocabulary, change all three and re-run that test.**
+    - **The areas are GATED on the offer, in the service.** `ParentRegistrationService`
+      and `UserAdminService.copyPerPersonFields` both store `null` unless
+      `wantsToVolunteer` is true. Ticking areas without the offer must not create a
+      volunteer lead -- a stray tick, or a crafted POST, would otherwise do exactly
+      that. The form's show/hide script is PRESENTATION ONLY and enforces nothing.
+    - **Validating in Java is not redundant with the CHECK.** Without it an invalid
+      slug reaches the INSERT and the CHECK turns it into a bare 500. The Java
+      rejection names the offending value AND lists the valid ones, because the
+      admin form edits this column as free text.
+    - **`schema.sql` CANNOT migrate an existing `ssts_users`.** It is strictly
+      declarative and `CREATE TABLE IF NOT EXISTS` is a silent no-op against a live
+      table, so the two columns and the CHECK were added to the CREATE for fresh
+      databases and applied to the live one with the idempotent ALTER recorded in
+      schema.sql's header ("ADDING A COLUMN TO AN EXISTING TABLE"). There is still no
+      third SQL file. Prod runs `validate`, which checks COLUMNS but NOT constraints,
+      so a deploy that added the columns but skipped the CHECK would start cleanly
+      and only fail later at INSERT time -- the CHECK is in that list for that reason.
+    - **The data was WRITE-ONLY until the users-list filter.** The list showed seven
+      unrelated columns and no volunteer column, so "who wants to volunteer?" meant
+      opening all 18 user forms one at a time. `?volunteer=yes` switches the QUERY
+      (`findAllVolunteersForAdmin`), deliberately not an in-template filter. An
+      unrecognised value falls back to the FULL list, and the empty state is filter-
+      aware -- "no users yet, create one" is wrong when the filter is simply on.
+    - **A parent can now change this answer themselves, at
+      `/parent/volunteering`.** Until 2026-10-02 the offer could only be made at
+      registration and then read-only, so correcting a mistake or adding an area
+      later meant a super-admin editing the user form. The page is
+      `controller/ParentPortalController` + `service/ParentVolunteeringService` +
+      `templates/parent/volunteering.html`, reached from the parent dashboard's
+      volunteer card, which shows the CURRENT answer as well as the link.
+      Rules that are load-bearing:
+      - **The account is resolved from the authentication principal, and there is
+        no `id` request parameter at all.** A parent editing their own row is the
+        first screen where a logged-in, unprivileged user WRITES to a database row,
+        so the retarget question is the whole risk. `POST`ing a `userId` changes
+        nothing; `aPostedIdCannotRetargetTheUpdateOntoAnotherAccount` pins it.
+      - **The URL rule is `.requestMatchers("/parent/volunteering").authenticated()`
+        -- NOT `hasRole`/`permitAll`.** Logged out it must 302 to `/login` with a
+        saved request; it is not a public page. It is also not role-gated at the
+        chain level, because "parent" is a `user_type`, not a role, and the
+        controller does that check itself (below).
+      - **A non-parent is redirected to their OWN `/dashboard`, on GET and on POST.**
+        Not a 403: the link only exists on the parent dashboard, so reaching this
+        URL as staff means a parent who is not one any more, or a typed URL, and
+        their own dashboard is where they belong. `ParentPortalControllerTest`
+        covers both verbs; the POST case must also assert no row was written.
+      - **The volunteer_areas Java check and the DB CHECK both apply, and the
+        service owns the error message.** A crafted slug reaches
+        `updateVolunteering`, which throws `IllegalArgumentException` naming the
+        offending value AND the valid ones (the admin form edits this as free
+        text); the controller catches it into a flash `error` and re-renders, so a
+        bad area is a message rather than a 500. The previous answer is preserved.
+        Verified against the live dev DB on 2026-10-02: the CHECK accepts
+        `'teaching_tamil, kitchen'` and `'administration'`, and rejects an unknown
+        slug, `''`, a trailing comma, a comma with no space, a leading space, and
+        a space before the comma -- i.e. the same 8 answers `VolunteerAreas` gives.
+      - **An unchecked checkbox is simply ABSENT from the POST**, so the absent
+        case is the normal "off" answer, not an error. Spring hands back `null`
+        rather than an empty list when every box is unticked, so the controller
+        normalises it to `List.of()`; the service never has to decide what a
+        missing list means. Opting out CLEARS `volunteer_areas` rather than
+        leaving a stale selection behind.
   - **Parent registration no longer asks for staff credentials.**
     `RegisterRequest` has no `priorTeachingExperience` and no `certifications`;
     those belong to a staff profile and are added by an administrator. It DOES
@@ -196,6 +312,33 @@ These are the decisions most likely to look like mistakes to a future agent.
   co-teacher slot is real). The PDF's `parent`/`user`/`teacher` tables are
   deliberately not created -- `ssts_families`, `ssts_users` and
   `user_type='staff'` cover them.
+
+### Email
+- **One sender: `service/EmailService.java`.** It sends everything -- contact
+  form messages (forwarded to a HARDCODED `contact@sstschool.org`, reply-to the
+  sender, HTML-escaped) and password-reset links (built from
+  `app.base-url` / `APP_BASE_URL`). New mail types belong here, not in a second
+  sender.
+- Password reset: `LoginController.processForgotPassword` ->
+  `PasswordResetService.createTokenForEmail` -> `EmailService.sendPasswordResetLink`.
+  Token TTL is `app.password-reset.token-expiry-seconds` (default 3600).
+- **The forgot-password response is user-enumeration-safe BY DESIGN:** it
+  ALWAYS redirects to `/forgot-password?sent`, whether or not the account
+  exists. Do not add an error branch that reveals whether an email is known.
+- **`app.mail.enabled=false` logs and SKIPS instead of failing** (default
+  true; set `APP_MAIL_ENABLED=false` where there is no SMTP) -- the token is
+  still issued, the link just is not delivered. Contact and reset flows keep
+  working either way.
+- SMTP env: `MAIL_HOST/PORT/USERNAME/PASSWORD`, `MAIL_SMTP_AUTH`,
+  `MAIL_STARTTLS*`; from-address `APP_MAIL_FROM` (default
+  `support@sstschool.org`). Base yml defaults to localhost:25.
+- **Config-key gotcha:** in `application.yml` the `mail:` and `storage:` blocks
+  are nested under `app.password-reset`, but the code reads `app.mail.*`
+  (`EmailService`) and `app.storage.*` (`GalleryImageStorageService`) via
+  `@Value` with the same defaults. The yml entries therefore do NOT back those
+  properties -- what actually takes effect is the `@Value` default plus the
+  `APP_MAIL_*` / `APP_STORAGE_*` environment variables (relaxed binding).
+  If you move/rename those blocks, fix the `@Value` keys in the same change.
 
 ### Security and auth
 - Super-admin is the existing `ssts_roles` row named `super_admin`, granted via
@@ -257,6 +400,24 @@ These are the decisions most likely to look like mistakes to a future agent.
   the current file is.
 - `SstsUser` (the entity) implements `UserDetails` directly and is pulled from
   `SecurityContextHolder` in controllers -- entities double as principals.
+- **THE PRINCIPAL IS A LOGIN-TIME SNAPSHOT, so never render mutable state from
+  it.** `SstsUserDetailsService` loads the entity ONCE, at authentication, so a
+  row changed mid-session is invisible until the next login. Two real bugs came
+  from this on 2026-10-02, both invisible to the test suite because every
+  repository in it is a mock: `/parent/volunteering` rendered the principal, so the
+  redirect that follows a parent's own save showed the answer they had just
+  replaced; and `/dashboard` rendered it, so a parent who had just opted in was
+  told "Tell us if you would like to volunteer" by the very page that advertises
+  the feature. **The rule is: take the ID from the principal, then RE-READ the row
+  and render that** (`userRepository.findById(principal.getId()).orElse(principal)`
+  in `DashboardController`, `volunteeringService.findForUser(...)` in
+  `ParentPortalController`). Reading your own row is always safe -- the id still
+  comes from the principal, so a request cannot retarget it. Route on the
+  principal (that is auth), render the row (that is data). Two tests pin it by
+  deliberately disagreeing: `thePageRendersTheCurrentAnswerAndEveryArea` and
+  `theParentDashboardShowsTheCurrentVolunteeringAnswer` both stub the row with the
+  OPPOSITE of the principal and assert the row wins. If you add a page, decide
+  which of the two you are doing.
 - `DashboardController` routes on `user.getUserType()` ("admin"/"staff" vs
   "volunteer" vs default-parent) to pick a dashboard template.
 
@@ -319,6 +480,68 @@ fields, and **both are required**:
   handled ad hoc per-method, e.g. `PageController.contactSubmit()` wraps the
   call in try/catch and redirects with an error query param.
 
+### Feature flags (per-module release)
+`ssts_feature_flags` decides whether a `/superadmin/<key>` module is RELEASED.
+Nine seeded rows, every one `readiness='development', is_enabled=false`, so a
+freshly seeded database shows nothing. A module appears only when the school
+switches it on, which is the whole point: a half-finished screen is not
+reachable even by a super-admin.
+- **Release is one SQL UPDATE**, and it must set BOTH columns, because
+  `chk_ssts_feature_flags_enable_requires_release` forbids `is_enabled = true`
+  unless `readiness = 'released'`:
+  ```sql
+  UPDATE ssts_feature_flags
+     SET is_enabled = true, readiness = 'released', updated_at = CURRENT_TIMESTAMP
+   WHERE module_key = 'donors';
+  ```
+- **`module_key` is the `/superadmin/` URL segment.** That is the load-bearing
+  decision: it lets the gate resolve a module from the request path, so a new
+  module needs a seed row and nothing else -- no interceptor registration, no
+  controller edit, no URL map. It is CHECKed `^[a-z][a-z0-9_]*$` for the same
+  reason `ssts_roles.name` is.
+- **`readiness` and `is_enabled` are separate on purpose.** `is_enabled` alone
+  would let someone switch on a module they had not finished; `readiness` alone
+  would make the app guess what "ready" means. The DB CHECK is what enforces the
+  ordering -- not Java, and not the UI.
+- **The URL gate is `FeatureFlagAuthorizationManager`, a
+  `AuthorizationManager<RequestAuthorizationContext>` composed into the
+  existing rule with `AuthorizationManagers.allOf(hasRole, flags)`.** The two
+  conditions answer different questions -- role = who you are, flag = whether
+  the screen is finished -- and neither implies the other: a released module is
+  still 403 for a non-super-admin.
+- **It lives in the SECURITY CHAIN, not in a `HandlerInterceptor` or a
+  `@ControllerAdvice`, and that placement is load-bearing.** `@WebMvcTest`
+  auto-detects interceptors and controller advices but does NOT load
+  `SecurityConfig` (slices import `TestSecurityConfig` instead, which
+  permitAll's every URL). An interceptor or advice would have dragged
+  `FeatureFlagService` into all fifteen slices *and* had their Mockito defaults
+  silently gate every module to "not released". In the security chain the gate is
+  invisible to the slices and is pinned by its own plain unit test
+  (`FeatureFlagAuthorizationManagerTest`), like the `hasRole` rule beside it.
+- **Nav and `/superadmin` cards read ONE model attribute, `releasedModules`**,
+  a `Set<String>` from `CommonModelAdvice`. Templates ask
+  `${releasedModules.contains('donors')}`. It is deliberately not one boolean
+  per module: that would make every future module a three-file edit instead of a
+  seed row. `CommonModelAdvice` IS loaded by every slice, so all fifteen need a
+  `@MockitoBean FeatureFlagService`; `FeatureFlagTestSupport.allReleased(...)`
+  keeps their existing assertions meaning what they meant before flags existed.
+- **The cards' block is `th:if="${!releasedModules.isEmpty()}"` and the empty
+  state is a second block**, not an else on each card. The empty state
+  deliberately contains NO `/superadmin/<key>` link -- it is on the one page that
+  is always reachable, so it must not advertise an unreleased module.
+- **`/superadmin` itself is NOT flagged** and must stay reachable; it is the
+  module-space root and it is where the empty state lives.
+- **Fails closed, everywhere.** A module with no flag row reads as unreleased.
+  An unknown path that is not module-key-shaped is GRANTED so the dispatcher
+  404s it honestly -- denying it would turn a typo into a misleading "not
+  released".
+- **UNCACHED, deliberately** (see Caching). A stale flag would hide or expose a
+  whole module, which is a correctness problem, not a slow page. Releasing a
+  module takes effect on the next request, with no restart.
+- **The seed is INSERT-if-absent, never DELETE+INSERT** (like the donor seed, and
+  for the same reason): re-running `data.sql` must not switch a released module
+  back off. `WHERE NOT EXISTS (module_key)`.
+
 ### Caching
 - `@Cacheable`/`@CacheEvict` live in services; cache names are constants in
   CacheConfig (TEAM_MEMBERS, CALENDAR_EVENTS, GALLERY_EVENTS). All in-memory
@@ -338,6 +561,11 @@ fields, and **both are required**:
   state read once per page view over a handful of rows; a 24h TTL would show an
   admin stale accounts, roles or counts. Reports must be live. If you cache one,
   add the matching PATCH eviction in the same change.
+- **Feature flags are deliberately UNCACHED** -- no `@Cacheable`, no
+  `@CacheEvict`. The flag is read on every `/superadmin` request, but it is one
+  indexed COUNT over a nine-row table, and a stale flag would hide or expose a
+  whole module. Releasing a module takes effect on the NEXT REQUEST with no
+  restart. See "Feature flags (per-module release)".
 - The PATCH cache endpoints are **not** redundant: they exist for out-of-band
   changes that bypass the service and therefore cannot evict -- hand-run SQL
   (`sql/data.sql`'s staff block UPDATEs `ssts_users` directly), manual DB
@@ -385,12 +613,12 @@ the append-only gift ledger that backs every number shown about it.
   the reference can never dangle. Editing cannot RE-ASSIGN the donor: moving a
   gift between donors silently rewrites whose history it belongs to, so that is
   delete-and-re-record, not an edit.
-- **The donor carousel used to be HARDCODED TWICE in index.html** -- three
-  static server-rendered cards AND a separate JS block rotating nine hardcoded
-  donor objects with dead `example.com` links. Both are gone.
-  `static/js/donor-carousel.js` now does the rotation, fed by the server data in
-  `window.__SSTS_DONORS` (emitted via Thymeleaf JS inlining, which escapes for
-  the script context). The panel keeps a fixed THREE-card window so the narrow
+- **The donor carousel is driven by `static/js/donor-carousel.js`, fed by the
+  server data in `window.__SSTS_DONORS`** (emitted via Thymeleaf JS inlining,
+  which escapes for the script context); it replaced an older layout that was
+  hardcoded twice in `index.html` (history:
+  `docs/decisions/0002-donor-card-layout.md`). The panel keeps a fixed
+  THREE-card window so the narrow
   `.donor-cards` column beside the hero slider does not grow once per donor --
   `PageController.DONOR_WINDOW` cuts the server-rendered fallback, and the JS
   holds exactly that many `<article class="donor-card">` nodes. Only the first
@@ -441,48 +669,61 @@ the append-only gift ledger that backs every number shown about it.
   does. `folderOfUrl` returning null is what stops a delete from touching
   objects this service does not own -- that is how a committed
   `/images/...` path is left alone.
-- **The donor card height is FIXED at 252px, and that number is budgeted.**
-  Without it the panel is content-sized, so cards differ in height depending on
-  how the donor's name and tagline wrap and on whether it has a website link --
-  and rotating between differently sized cards resizes the whole `.donor-cards`
-  column beside the hero slider on every 8s tick. The 252px is the worst case:
-  20px padding + 134px photo + 8px gap + 20px name (1 line) + 4px grid gap +
-  37px tagline (2 lines) + 4px grid gap + 21px link + 2px card borders = 250,
-  plus 2px slack.
+  - **The donor card height is BOUNDED AND FLUID: `clamp(204px,
+    calc((100vh - 226px) / 3), 252px)`, and that number is budgeted.**
+    Without a fixed height the panel is content-sized, so cards differ in height
+    depending on how the donor's name and tagline wrap and on whether it has a
+    website link -- and rotating between differently sized cards resizes the whole
+    `.donor-cards` column beside the hero slider on every 8s tick. 252px is the
+    worst case: 20px padding + 134px photo + 8px gap + 20px name (1 line) + 4px
+    grid gap + 37px tagline (2 lines) + 4px grid gap + 21px link + 2px card
+    borders = 250, plus 2px slack.
+    - **Why it is fluid:** the formula hits 252px at exactly `100vh = 976` (the
+      1512x982 default-scaled setting), so large displays are byte-for-byte
+      unchanged; it only shrinks on short screens and can never grow, so it is
+      stable against macOS display scaling. Full measurements:
+      `docs/decisions/0002-donor-card-layout.md`.
+    - **204px is a HARD floor and must not be lowered.** A card needs 86px for its
+      three text rows alone (name, tagline, "Visit website"), so the floor leaves
+      an 86px logo; going lower squeezes the logo to ~34px and the design stops
+      working. The remaining fold gap on an 800px-tall window is a KNOWN,
+      ACCEPTED trade-off (the user chose this floor over a 2-card window) -- do
+      not try to close it by shrinking the card further.
   - **The clamps are asymmetric and that is deliberate: `.donor-name` is
     `-webkit-line-clamp: 1`, `.donor-biz` is `-webkit-line-clamp: 2`.** Budget
     against what the real data needs, not against the theoretical worst case.
     Of the nine seeded donors, eight taglines fit one line but ONE -- "Human
     resources consulting services", 35 characters -- needs two. So the name gets
-    one line and the tagline gets two. Clamping the tagline to one line to
-    "save" 19px would ellipsis a real sponsor's text; budgeting a two-line NAME
-    as well reserves 20px that no current donor uses and pushes 3 x 288 to 962px,
-    which is taller than the hero slider it sits beside -- see below.
-  - **`.donor-card .donor-photo` is `flex: 0 0 132px`** (not 150px), so the photo
-    block is never compressed AND the card still fits a two-line tagline. It is
-    what pays for the second tagline line. The `.donor-photo--fallback`
-    initials tile inherits this, so a photo-less donor keeps an identical card.
+    one line and the tagline gets two. Clamping the tagline to one line would
+    ellipsis a real sponsor's text (one seeded tagline genuinely needs two
+    lines); budgeting a two-line NAME as well would push 3 x 288 past the hero
+    slider's height -- measurements in
+    `docs/decisions/0002-donor-card-layout.md`.
+    - **`.donor-card .donor-photo` is `flex: 0 0 clamp(86px,
+      calc((100vh - 580px) / 3), 132px)`** (not a fixed 132px), so the photo
+      block is never compressed AND the card still fits a two-line tagline. It is
+      **not an independent value**: a card is always exactly `photo + 118px`
+      (20 padding + 2 photo border + 8 gap + 86 info + 2 card border), and
+      `(100vh - 580px) / 3` is the card formula minus that 118px. The two must
+      never be retuned separately, or the 86px info budget breaks and the text
+      clips. The `.donor-photo--fallback` initials tile inherits this, so a
+      photo-less donor keeps an identical card.
   - **`.donor-info` is `flex: 1 1 auto; align-content: center`, NOT
-    `align-content: start`.** The eight one-line donors leave ~20px unused; the
-    previous `start` dumped all of it at the bottom as a visible hole below the
-    link. Centring splits it ~10px above the name and ~10px below the link, so
-    a short card reads as padded rather than as one with a gap in it.
+    `align-content: start`.** `start` dumped the unused vertical space below the
+    link as a visible hole; centring splits it evenly, so a short card reads as
+    padded instead of as one with a gap in it.
   - **BOTH `.hero-slider` and `.donor-cards` are `align-self: center`, and
     neither may carry a `margin-top`.** This is what makes the two panels'
-    vertical CENTRES coincide. Two traps make it easy to get wrong:
-    - `hero-full.css` gives `.hero-slider` a **definite** height
-      (`calc()` off the viewport), and a definite height makes
-      `align-self: stretch` a **no-op** -- so a stretched slider silently sits at
-      the TOP of the flex line. Meanwhile `.donor-cards` is the tallest item and
-      therefore defines the line height and trivially fills it. The two centres
-      then differ by half the height difference: measured **+142.7px** at
-      1440x900 and +192.2px at 1366x768. Centring BOTH panels fixes it to
-      exactly 0 at 1280/1366/1440/1920 wide.
-    - An earlier revision had `margin-top: -40px` on `.donor-cards`, which pushed
-      the panel up by hand to fake the alignment. It is gone; do not reintroduce
-      it, because it silently re-breaks the moment the card height changes.
-    The parent `.hero-visual` is `display: flex` (`hero-full.css` sets
-    `display: grid` but `donors.css` is linked last and wins).
+    vertical CENTRES coincide. Two traps, both measured: `hero-full.css` gives
+    `.hero-slider` a **definite** height (`min(calc(75vh - 105px), 640px)`), and
+    a definite height makes `align-self: stretch` a **no-op** -- so a stretched
+    slider silently sits at the TOP of the flex line while `.donor-cards` (the
+    tallest item) fills the line; and an earlier revision faked the alignment
+    with `margin-top: -40px` on `.donor-cards`, which silently re-breaks the
+    moment the card height changes. Do not reintroduce it. Deltas and fix
+    measurements: `docs/decisions/0002-donor-card-layout.md`. The parent
+    `.hero-visual` is `display: flex` (`hero-full.css` sets `display: grid` but
+    `donors.css` is linked last and wins).
   - **Below 900px the panels STACK, so centre alignment does not apply.**
     `@media (max-width: 900px)` sets `.hero-visual { flex-wrap: wrap }`, putting
     the donor column on its own row beneath the slider. A non-zero centre delta
@@ -537,15 +778,14 @@ the append-only gift ledger that backs every number shown about it.
     To change one of these, commit the file.
   - **Uploaded** gallery photos go to the S3-compatible bucket configured under
     `app.storage.*`; the DB stores the public `https://` URL.
-- **Why uploads cannot use the local filesystem.** The app is containerized and
-  a container's disk is discarded on every deploy. The original
-  `GalleryImageStorageService` wrote to `src/main/resources/static/images/gallery`
-  in dev and fell back to a sibling `./static` folder next to the jar in Docker
-  -- which could not work: that directory is not on the classpath so nothing
-  served it (every uploaded photo 404'd), and it was wiped on the next release
-  while the `ssts_gallery_events` row survived pointing at a deleted file. In
-  dev the primary path masked both problems because that directory *is* the
-  classpath and *is* served. Do not reintroduce a filesystem fallback.
+- **Why uploads cannot use the local filesystem.** The original
+  `GalleryImageStorageService` wrote into `static/images/gallery` (on the
+  classpath in dev) with a sibling `./static` folder fallback next to the jar
+  in Docker -- which could not work: the fallback was not on the classpath, so
+  every uploaded photo 404'd, and either location was wiped on the next release
+  while the `ssts_gallery_events` row survived pointing at a deleted file. Dev
+  masked both problems because the classpath path *is* served. Do not
+  reintroduce a filesystem fallback.
 - **`app.storage.*` defaults to DISABLED (`enabled: false`)** and the service
   builds no S3 client in that state, so a missing bucket can never fail app
   startup -- the public gallery and every other page keep working. With it off,
@@ -562,20 +802,17 @@ the append-only gift ledger that backs every number shown about it.
   path and returns null for any URL that is not ours, which is what stops
   delete from touching objects it does not own.
 - **Re-running `data.sql` RENUMBERS `ssts_gallery_events` ids.** The seed
-  block is `DELETE FROM ssts_gallery_events WHERE seed_key = ...` followed by a
-  fresh multi-row INSERT, which is what makes it idempotent and safe to re-run
-  -- but Postgres assigns NEW ids, so the seven entries went 1-7 -> 21-27 on
-  2026-09-28. Two consequences:
-  - Any URL or bookmark carrying an id is stale after a re-seed, and an
-    `/superadmin/gallery/{id}/edit` for an old id silently 302s to the list
-    (the controller treats a missing row as "not found", not a 404).
+  block is `DELETE ... WHERE seed_key = ...` followed by a fresh multi-row
+  INSERT (which is what makes it idempotent), but Postgres assigns NEW ids --
+  the seven entries went 1-7 -> 21-27 on 2026-09-28. Two consequences:
+  - Any URL or bookmark carrying an old id is stale, and an
+    `/superadmin/gallery/{id}/edit` for one silently 302s to the list (a
+    missing row is "not found", not a 404).
   - `GalleryImageStorageService.folderFor` names a NEW upload's key prefix
-    `<title-slug>-<id>`, so uploading to "Pongal Celebration" (id 21) creates
-    `gallery/pongal-celebration-21/`, a DIFFERENT prefix from the committed
-    `static/images/gallery/pongal-celebration-1/`. Both render fine -- the
-    stored value is a full path, not a lookup -- but one event then has two
-    prefixes. Do not treat the committed folder name as authoritative for an
-    event's id; read the id from `ssts_gallery_events`.
+    `<title-slug>-<id>`, so a re-seeded event can end up with TWO prefixes
+    (seeded `<title>-1` vs uploaded `<title>-21`). Both render fine -- the
+    stored value is a full path -- but never treat the committed folder name as
+    authoritative for an event's id; read it from `ssts_gallery_events`.
 - Gallery ordering: public feed is
   `findByActiveTrueOrderByDisplayOrderAscEventDateDesc()` (curated
   displayOrder first, then newest eventDate). The admin list uses `findAll(Sort)`
@@ -586,15 +823,13 @@ the append-only gift ledger that backs every number shown about it.
   group.** The pattern is
   `^(\s*(/images/[A-Za-z0-9._/-]+|https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+)\s*)+$`.
   Written the obvious way -- `(\s*...\s*$)+` -- it can only ever match a SINGLE
-  trailing line: the inner `\s*$` must match at end-of-string, and Postgres `$`
-  does not match at an interior newline, so the repetition could never advance
-  past line 1. Every entry with 2+ photos was therefore rejected by the
-  constraint and surfaced to the admin as a bare HTTP 500, on 2026-09-28. That
-  is not an edge case: `SstsGalleryEvent.setSlides` joins with `\n`, so a
-  multi-file upload ALWAYS produces a multi-line value. The single-photo path
-  worked, which is exactly why this survived so long. Fixed in `schema.sql` AND
-  migrated on the live table (the `CREATE TABLE IF NOT EXISTS` in schema.sql is
-  a no-op there, so a schema fix needs its own `ALTER TABLE`).
+  trailing line (the inner `\s*$` must match at end-of-string, and Postgres `$`
+  does not match an interior newline), so every multi-line value was rejected.
+  That is not an edge case: `SstsGalleryEvent.setSlides` joins with `\n`, so a
+  multi-file upload ALWAYS produces one. Fixed in `schema.sql` AND migrated on
+  the live table (the `CREATE TABLE IF NOT EXISTS` in schema.sql is a no-op
+  there, so a schema fix needs its own `ALTER TABLE`). Incident history:
+  `docs/decisions/0003-gallery-image-url-check.md`.
   Both CHECKs now accept EITHER a relative `/images/...` path OR an `https://`
   bucket URL, since uploads are objects; `http:`, `data:`, `javascript:`,
   query strings and bare filesystem paths are still rejected.
@@ -647,10 +882,11 @@ the append-only gift ledger that backs every number shown about it.
   - A super-admin does **not** get the "Dashboard" link
     (`th:if="${isAuthenticated and not isSuperAdmin}"`) because they land on
     /superadmin and it would only bounce. Plain admins, staff and parents do.
-  - **Adding a module means editing TWO places:** the nav submenu in
-    `nav.html` AND the cards on `templates/superadmin/dashboard.html` (the
-    /superadmin landing page, nine `.cards > article` cards). Also add it to
-    SecurityConfig's URL rule and the @PreAuthorize set.
+  - **Adding a module means editing at least TWO places in the nav/templates:**
+    the nav submenu in `nav.html` AND the cards on
+    `templates/superadmin/dashboard.html` (the /superadmin landing page, nine
+    `.cards > article` cards). The full list of everything a new module needs is
+    the canonical checklist under Conventions ("Adding a super-admin module").
   - `templates/admin/dashboard.html` contains **no** `isSuperAdmin` conditional
     and its module paragraph deliberately contains **no** `href="/superadmin"`
     -- `DashboardControllerTest.plainAdminDoesNotSeeSuperAdminLinks` and
@@ -696,6 +932,46 @@ the append-only gift ledger that backs every number shown about it.
   child of `.intro-section`. Do not reintroduce full-viewport heroes:
   `hero-full.css` sets `min-height: calc(100vh - 140px)`, pushing forms and
   tables below the fold.
+- **Viewport units (`vh`/`vw`) make this layout resolution-DEPENDENT, and
+  macOS display scaling changes the CSS viewport without changing the physical
+  screen.** 76 occurrences live across 13 stylesheets. "More Space" on a 14"
+  MBP goes 1512x982 -> 1728x1117 CSS px, which is why the user saw "everything
+  expanded" when changing that setting. Two consequences worth knowing:
+  - **`.hero-slider` is capped from above with `min(calc(75vh - 105px), 640px)`.**
+    A bare `calc(75vh - 105px)` grew 632px -> 733px (+16%) and broke the
+    proportions of a layout whose other half is a FIXED-height donor column.
+    640px is the height the slider already had at 1512x982, so the familiar look
+    is preserved and only the growth above it is gone. There is deliberately NO
+    floor: 1366x768 must still shrink to 471px. Do not "simplify" the `min()`
+    away -- the hero becomes resolution-dependent again. The `<=760px` block
+    resets it to `height: auto`, so mobile is unaffected.
+  - **The `h1` is still `clamp(1.5rem, 2.9vw, 3.3rem)` and still grows** with
+    width (43.8px -> 50.1px -> 52.8px capped). It was left alone deliberately;
+    capping it would shrink the headline on large displays, which is a design
+    decision, not a bug fix.
+  - **EVERY page is SCALED on short viewports.** The zoom lives in `site.css`
+    (the one stylesheet all 33 templates link); the home hero's fill calculation
+    stays in `donors.css` and reuses the same `--fit`. The nav is one shared
+    fragment with no per-page override, so scaling the page is the only correct
+    way to make menus match -- a fixed font-size can only match at one viewport
+    height.
+    - **The ONE exclusion is `/gallery`, via `html:not(:has(.gallery-lightbox))`.**
+      `gallery.css` has the project's only `position: fixed` rule (`.gallery-lightbox`,
+      an `inset: 0` overlay); `zoom` on an ancestor changes what fixed positioning
+      resolves against. The lightbox is always present in `gallery.html` (toggled
+      with `hidden`), so this selector reliably identifies that one page.
+      **If you add a second fixed/sticky overlay, exclude its page too or verify
+      it under zoom.** `/gallery` is the one page whose nav will not match the others.
+    - **`min-width: 901px` deliberately excludes mobile**, which has its own
+      breakpoints; scaling it too would put body text at ~12px.
+    - **The 0.68 floor is a readability guard.** Fitting an 800px window genuinely
+      needs ~0.70, which renders the 18px body text at ~12.6px. The floor only
+      bites for windows shorter than ~782px, which will scroll slightly. The user
+      asked for the whole screen scaled to fit and accepted that trade-off.
+    - Gotcha when MEASURING under zoom: `getBoundingClientRect()` returns
+      ZOOMED (scaled) pixels while `scrollHeight`/`clientHeight` stay in layout
+      pixels. Comparing them reports a false "clipped". Compare scrollHeight to
+      clientHeight only.
 - **Super-admin table widths:** the six list tables and the reports tables sit
   inside `.intro-section`, a TWO-COLUMN CSS GRID (`0.9fr 1.1fr`), so
   `.admin-toolbar` and `.admin-table` are given `grid-column: 1 / -1` to get
@@ -707,6 +983,37 @@ the append-only gift ledger that backs every number shown about it.
   `.admin-table--reports` deliberately sums to 80% on its 2-column tables; under
   `fixed` layout the leftover spreads across both columns to give the ~70/30
   split. That is intended -- don't "fix" the 80%.
+
+### Adding a super-admin module -- THE canonical checklist
+Every other mention of "adding a module" points HERE; do not re-derive a list
+elsewhere. A new `/superadmin/<key>` module needs all of:
+1. `controller/SstsXxxAdminController` with
+   `@PreAuthorize("hasRole('SUPER_ADMIN')")` (defense in depth -- the URL chain
+   already covers `/superadmin/**`), list + create + edit + update + delete,
+   controller-side validation with flash-message redirects, and a
+   `DataIntegrityViolationException` catch if a DB CHECK/unique can reject input.
+2. `service/SstsXxxService` + `service/SstsXxxServiceTest` (mock repo +
+   CacheConfig); `@CacheEvict` only if the module is cached (see Caching).
+3. `model/SstsXxx` entity + `repository/SstsXxxRepository`.
+4. `templates/superadmin/<key>/list.html` + `form.html`. The list passes a
+   per-row `th:data-confirm` and includes `/js/inline-delete.js` (shared script
+   -- never a second inline copy); a read-only module uses neither.
+5. `.admin-table--<key>` column widths in `static/css/admin.css` (shared
+   styling -- do NOT add a per-module stylesheet). The `<th>` ORDER is a
+   contract with the `:nth-child` rules; reordering silently misassigns widths.
+6. Nav submenu item in `templates/fragments/nav.html` AND a card in
+   `templates/superadmin/dashboard.html` -- both gated on
+   `releasedModules.contains('<key>')`.
+7. `sql/data.sql`: a `ssts_feature_flags` seed row with `module_key = '<key>'`,
+   INSERT-if-absent (never DELETE+INSERT). **This is what makes the module
+   reachable at all** (fails closed otherwise), and the token must be spelled
+   identically in `data.sql`, `nav.html` and `dashboard.html`.
+   No SecurityConfig edit is needed -- the existing `/superadmin/**` rule and
+   the path-based feature-flag gate both resolve `<key>` automatically.
+8. `web/SstsXxxControllerTest` (@WebMvcTest slice): `@MockitoBean` for every
+   service the controller injects, PLUS `@MockitoBean FeatureFlagService`
+   because `CommonModelAdvice` loads in every slice
+   (`FeatureFlagTestSupport.allReleased(...)` keeps old assertions meaningful).
 
 ## Gotchas
 
@@ -752,6 +1059,17 @@ the append-only gift ledger that backs every number shown about it.
   mid-morning. An unstubbed Mockito call returns 0, so the symptom is a bare
   `expected: 2L but was: 0L` with no hint the clock moved. If a suite fails on a
   count, check for a hardcoded date before assuming a code regression.
+- **A `@Query` repository method returning a PRIMITIVE `boolean` throws at
+  runtime.** `Null return value from advice does not match primitive return
+  type` -- a query that matches no rows yields null, and the repository proxy
+  cannot unbox it. This is why
+  `SstsFeatureFlagRepository.countReleased` returns `long` (an aggregate, so it
+  always produces exactly one row) and not `boolean existsReleased`. The
+  symptom is a **500 on every request that touches the gate**, including
+  `/superadmin` itself. It is invisible to the test suite, which mocks every
+  repository: `FeatureFlagServiceTest` passed against `boolean existsReleased`
+  and stayed green. Only the live run against a real database caught it, so
+  this is the same class of bug as `NULLS LAST` in a derived query name above.
 - **Nav CSS cascade** (easy to get wrong):
   - `school-template.css` is stylesheet link 4, but `welcoming-template.css`
     (6) and `fullscreen-dark.css` (7) also set `.template-header nav a`. An
@@ -850,7 +1168,9 @@ the append-only gift ledger that backs every number shown about it.
     drifted database; the only fix is to drop and recreate.
   - **ALWAYS prove a schema.sql change on a throwaway database before trusting
     it.** A pure `dropdb && createdb && psql -f schema.sql` run must produce
-    exactly 18 tables, 49 named CHECKs, 71 indexes and 14 FKs. On 2026-09-27 the
+    exactly 19 tables (18 plus `ssts_feature_flags`), and the per-CONSTRAINT-NAME
+    diff against a build of the previous `schema.sql` must contain ONLY the new
+    table's own names. On 2026-09-27 the
     `CREATE TABLE ... ssts_families` statement had been given the name
     `ssts_users` by mistake, so a pure build produced TWO tables and then died
     with `relation "ssts_families" does not exist` -- and because
@@ -863,17 +1183,6 @@ the append-only gift ledger that backs every number shown about it.
     table. This matters: `validate()` does not check CHECK constraints, so a
     missing one lets the app start fine and a malformed role name is only
     rejected at INSERT/UPDATE time.
-  - **ALWAYS prove a schema.sql change on a throwaway database before trusting
-    it.** A pure `dropdb && createdb && psql -f schema.sql` run must produce
-    exactly 18 tables, 49 named CHECKs, 71 indexes and 14 FKs. On 2026-09-27 the
-    `CREATE TABLE ... ssts_families` statement had been given the name
-    `ssts_users` by mistake, so a pure build produced TWO tables and then died
-    with `relation "ssts_families" does not exist` -- and because
-    `CREATE TABLE IF NOT EXISTS` makes the duplicate a silent no-op, nothing
-    errored until the first families index 40 lines later. The live database
-    looked perfect throughout, because it had been built from an earlier good
-    copy of the file. `CREATE TABLE IF NOT EXISTS` hides a wrong table NAME far
-    more easily than a wrong column, and only a from-scratch build catches it.
   - **Entity-backed tables mirror what Hibernate generates**, because that is
     what `validate()` compares against: `bigint GENERATED BY DEFAULT AS IDENTITY`
     keys, `timestamp(6) without time zone` for `LocalDateTime` (NOT
@@ -881,61 +1190,48 @@ the append-only gift ledger that backs every number shown about it.
     `ssts_password_reset_tokens` is the one exception -- its entity uses
     `OffsetDateTime`, so it genuinely is `timestamp(6) with time zone`. The
     school-system tables have no entities but follow the same conventions.
-- **The dev database (Render `ssts_pr`) was dropped and recreated from
-  `schema.sql` on 2026-09-27, then AGAIN on 2026-09-28** when the three seed
-  scripts were merged into `data.sql`. It now carries the final normalized shape
-  directly (18 tables after the donor module landed, all FKs named `fk_*`), and
-  `ssts_user_profiles` / `ssts_parent_details` / `ssts_staff_details` /
-  `ssts_teachers` no longer exist. There is no `profile_id` column on
-  `ssts_users` either.
+- **The dev database (Render `ssts_pr`) was dropped and recreated twice
+  (2026-09-27/28) and now carries the final normalized shape directly**: all
+  FKs named `fk_*`, and `ssts_user_profiles` / `ssts_parent_details` /
+  `ssts_staff_details` / `ssts_teachers` no longer exist -- nor does a
+  `ssts_users.profile_id` column. Full history:
+  `docs/decisions/0001-database-recreate-2026-09.md`.
   - **Do not trust a CHECK count you did not measure.** Different psql/pg
     versions report different totals for `pg_constraint` (`contype='c'` counts
-    NOT-NULL constraints too, so 42/43/44 all appeared for the same file). The
-    only trustworthy check is a per-constraint NAME diff between the local
-    schema.sql build and the live database -- that came back empty, which is
-    what actually proves the two shapes agree.
-- **Restoring users across the recreate: map by role NAME, never by
-  `role_id`.** Reseeding renumbers roles (`super_admin` 3 -> 1 and down), so
-  copying `role_id` would silently give every user the wrong role while still
-  looking successful. Two further traps, both hit during this migration: the 5
-  seeded accounts `editor_user`/`teacher_user`/`parent2`/`volunteer_lead`/
-  `school_admin` had been hand-overwritten with the PLAINTEXT string `test123`
-  in the live DB (`BCryptPasswordEncoder.matches()` can never accept it), so
-  they are deliberately NOT restored -- `data.sql` recreates them with valid
-  bcrypt hashes; and 7 of the 11 real accounts collide on `email` with the
-  staff seed block, which already holds the same people's data under better
-  usernames (`art_teacher` -> `munmazhalai_teacher`), so only 4 were actually
-  restored. 18 users remain, all with a role.
+    NOT-NULL constraints too). The only trustworthy check is a per-constraint
+    NAME diff between the local schema.sql build and the live database.
+- **Restoring users across a recreate: map by role NAME, never by `role_id`.**
+  Reseeding renumbers roles (`super_admin` 3 -> 1 and down), so copying
+  `role_id` silently gives every user the wrong role while looking successful.
+  The full restore story -- plaintext-hash seeded accounts, email collisions
+  with the staff seed, the 4 accounts that were actually restored -- is in
+  `docs/decisions/0001-database-recreate-2026-09.md`.
   - **The restore must be an UPSERT (`INSERT ... ON CONFLICT (username) DO
-    UPDATE`), not an `UPDATE ... FROM`.** The e2e accounts
-    (`e2ereg1790219578`, `e2o1790219648`, `flowtest1790221519`,
-    `full1790219816`) are NOT in the seed, so they do not exist in a freshly
-    built database and a plain `UPDATE` matches **0 rows while still exiting
-    0**. A silent zero-row restore looks exactly like a successful one. Always
-    check the affected-row count, and verify by logging in afterwards.
+    UPDATE`), not an `UPDATE ... FROM`.** Accounts outside the seed (the e2e
+    test accounts) do not exist in a freshly built database, and a plain
+    `UPDATE` matches **0 rows while still exiting 0** -- a silent zero-row
+    restore looks exactly like a successful one. Always check the
+    affected-row count, and verify by logging in afterwards.
   - **Never guess a password hash.** `ssts_admin`'s real hash is NOT in the repo
-    and NOT in the seed. Reading a hash out of context and writing it over the
-    live account silently breaks super-admin login, and `data.sql`'s placeholder
-    cannot be used to recover it. Take it from the pre-migration
-    `pg_dump` in `/tmp/keep/`, or ask the user to set a new one with the
-    `htpasswd` recipe. Verify the login round-trips before declaring success.
-- **Full backups of the live database live in `/tmp/keep/`, not in git** --
-  `ssts_pr_PRE_MERGE_*.sql` (2026-09-28) and `ssts_pr_PRE_RECREATE_*.sql`
-  (2026-09-27), plus `real_users_snapshot.psv` (the 4 real accounts, `~`-delimited
-  so passwords containing `,` cannot corrupt it). These contain every password
-  hash, are `chmod 600`, and are **sensitive**. `/tmp` is wiped on reboot, so
-  copy them somewhere durable before relying on them.
+    and NOT in the seed; reading one out of context silently breaks super-admin
+    login. Take it from the pre-migration `pg_dump` in `/tmp/keep/`, or ask the
+    user to set a new one with the `htpasswd` recipe (recorded in `sql/data.sql`'s
+    header). Verify the login round-trips before declaring success.
+- **Full backups of the live database live in `/tmp/keep/`, not in git**
+  (`ssts_pr_PRE_MERGE_*.sql`, `ssts_pr_PRE_RECREATE_*.sql`, plus
+  `real_users_snapshot.psv`, ~-delimited so passwords containing `,` cannot
+  corrupt it). These contain every password hash, are `chmod 600`, and are
+  **sensitive**. `/tmp` is wiped on reboot, so copy them somewhere durable
+  before relying on them. Inventory: `docs/decisions/0001-database-recreate-2026-09.md`.
 - **There is no separate "normalize the school system" migration, and there
-  does not need to be one.** A one-time script used to exist for this and was
-  deleted on 2026-09-27: it was a verified PURE NO-OP against a
-  `schema.sql`-built database (42 named CHECKs / 64 indexes before and after), and
-  it could not run at all against a database at the export shape, because it
-  referenced `ssts_families` -- a table that does not exist there -- so it
-  died with `relation "ssts_families" does not exist`, psql exit 3, and its
-  single BEGIN/COMMIT rolled the whole thing back. `schema.sql` now carries the
-  whole final shape declaratively, and its own header comments record WHY each
-  constraint exists (no stored aggregates, the `YYYY-YYYY` year format, `fk_*`
-  naming, indexed FK columns). Read the shape and the reasoning from there.
+  does not need to be one.** The old one-time script was deleted on 2026-09-27
+  (a verified no-op against a `schema.sql`-built database, and unable to run at
+  all against the export shape -- full story in
+  `docs/decisions/0001-database-recreate-2026-09.md`). `schema.sql` now carries
+  the whole final shape declaratively, and its own header comments record WHY
+  each constraint exists (no stored aggregates, the `YYYY-YYYY` year format,
+  `fk_*` naming, indexed FK columns). Read the shape and the reasoning from
+  there.
 - **Open data debt: the 6 existing `user_type = 'parent'` accounts have no
   `ssts_families` row.** Registration only started creating one when `ParentService`
   landed on 2026-09-27, and nothing backfills the accounts that predate it, so
@@ -960,7 +1256,12 @@ the append-only gift ledger that backs every number shown about it.
   `sql/schema.sql` with production credentials first, then deploy.
   **But applying it changes nothing for tables that already exist** (see the
   no-op note above), so a schema change to an existing table needs its own
-  migration.
+  migration. A genuinely NEW table is the easy case: `CREATE TABLE IF NOT EXISTS`
+  creates it, so re-running `schema.sql` is the whole migration. That is how
+  `ssts_feature_flags` reaches an existing environment -- no hand-written
+  `ALTER`/`CREATE` script, just re-run `schema.sql` and then `data.sql` for the
+  nine flag rows. **Run `data.sql` too**, or every module reads as unreleased
+  (fails closed) and the whole super-admin space looks empty.
 - **The old `sql/merge_user_profiles_into_users.sql` was DELETED on 2026-09-28.**
   Do not resurrect it. The recreate from `schema.sql` already performed the
   merge, so its first step (add the 21 per-person columns) would have been a
@@ -1014,14 +1315,23 @@ the append-only gift ledger that backs every number shown about it.
 
 ## Where to look for X
 - Auth/login: `config/SecurityConfig.java`, `config/RoleAwareAuthenticationSuccessHandler.java`
-  (+ its test), `service/LoginService.java`, `service/SstsUserDetailsService.java`,
-  `templates/login.html`
+  (+ its test), `config/LoginPageAwareFailureHandler.java` (a failed login goes
+  back to the parent vs staff form it came from, keyed on the `parentLogin`
+  marker), `service/LoginService.java`, `service/SstsUserDetailsService.java`,
+  `templates/login.html` (+ the parent-branded `templates/parent/login.html`)
 - Logout: `SecurityConfig`'s `.logout(...)` block; the nav button is a POST form
 - Password reset: `service/PasswordResetService.java`,
   `model/SstsPasswordResetToken.java`, `templates/forgot-password.html`,
   `templates/reset-password.html`
 - Super-admin module: `controller/SuperAdminController.java`,
   `templates/superadmin/dashboard.html` (landing page + module cards)
+- Per-module release: `model/SstsFeatureFlag.java`,
+  `repository/SstsFeatureFlagRepository.java`, `service/FeatureFlagService.java`,
+  `config/FeatureFlagAuthorizationManager.java`, the `releasedModules` attribute
+  in `controller/CommonModelAdvice.java`, the `ssts_feature_flags` block in
+  `sql/schema.sql`, and the flag seed in `sql/data.sql`. Tests:
+  `FeatureFlagAuthorizationManagerTest` (URL decision, no Spring),
+  `FeatureFlagServiceTest`, `web/FeatureFlagNavTest` (nav + cards)
 - The nine super-admin screens, all following one shape
   (`list.html` + `form.html`, URL-guarded, `@PreAuthorize`):
   - calendar `CalendarAdminController` / `CalendarAdminService`
@@ -1057,10 +1367,12 @@ the append-only gift ledger that backs every number shown about it.
     UNCACHED, no `@CacheEvict` because there is nothing cached to evict),
     `SstsDonation`, `SstsDonationRepository`
   Each has a `SstsXxxServiceTest` (mock repo + CacheConfig) and a
-  `web/SstsXxxControllerTest` (@WebMvcTest slice). Adding a module means all of:
-  controller, service, entity, repository, list+form templates, the
-  `.admin-table--<module>` widths in admin.css, the nav submenu, the
-  /superadmin cards, and the SecurityConfig URL rule.
+  `web/SstsXxxControllerTest` (@WebMvcTest slice). **Adding a new module: follow
+  the canonical checklist in Conventions ("Adding a super-admin module")** --
+  it is the single list; do not re-derive one here. Key trap: the new submenu
+  item and the new card both gate on `releasedModules.contains('<module_key>')`,
+  so the token must be spelled identically in `sql/data.sql`, `nav.html` and
+  `dashboard.html`.
 - Team/calendar caching + reload endpoints: `service/TeamService.java`,
   `service/CalendarService.java`, `controller/CacheAdminController.java` (PATCH
   `/api/team/cache`, `/api/calendar/cache`, `/api/gallery/cache`; named for both
@@ -1085,12 +1397,33 @@ the append-only gift ledger that backs every number shown about it.
   `@MockitoBean` for every service `PageController` injects.
 - Role dashboards: `controller/DashboardController.java`,
   `templates/admin/dashboard.html`, `templates/parent/dashboard.html`
-- Parent module: `model/SstsFamily.java`, `service/ParentService.java`,
-  `repository/SstsFamilyRepository.java`, and the `processRegister` path in
-  `controller/LoginController.java` (which calls `LoginService.register` ->
-  `ParentService.createFamilyForNewParent`). A parent's contact block lives on
-  the family row; `templates/parent/dashboard.html` is still static text and has
-  no family/children data yet, so the portal is a Phase-2 gap.
+- Parent module: `controller/ParentAuthController.java` owns `/parent/login`
+  and `/parent/register` (GET+POST) and calls
+  `service/ParentRegistrationService.registerParent(...)`, which writes the
+  household through `service/ParentService.java` ->
+  `repository/SstsFamilyRepository.java` onto `model/SstsFamily.java`.
+  `controller/LoginController.java`'s `showRegister`/`processRegister` are
+  LEGACY SHIMS kept only for old bookmarks -- they redirect/delegate (their own
+  Javadoc says so); new registration work goes in ParentAuthController, NOT
+  there. A parent's contact block lives on the family row.
+  `templates/parent/dashboard.html` renders live data (the volunteering answer)
+  but still has NO family/children data yet -- that half of the portal is a
+  Phase-2 gap.
+- **Parent volunteering self-service** (`/parent/volunteering`):
+  `controller/ParentPortalController`, `service/ParentVolunteeringService`,
+  `util/VolunteerAreas` (the slug vocabulary), `templates/parent/volunteering.html`.
+  Tests: `web/ParentPortalControllerTest` (the security/ownership rules above) and
+  `service/ParentVolunteeringServiceTest`. Reached from the parent dashboard's
+  volunteer card; the matching admin view is `?volunteer=yes` on
+  `/superadmin/users`.
+- **The parent dashboard must have NO dead links -- it had two** (its cards
+  pointed at `/announcements` and `/volunteer`, which no controller maps, so a
+  logged-in parent -- the only person who sees that page -- got 404s). Every
+  href now resolves, and
+  `DashboardControllerTest.theParentDashboardLinksToNoDeadPages` pins their
+  absence, because a dead link on a page that otherwise renders 200 is
+  invisible to a status-code test. (Volunteering IS self-served since
+  2026-10-02 at `/parent/volunteering` -- see the bullet above.)
 - Per-profile config: `application.yml` + `application-{dev,stage,prod}.yml`
   (dev: SQL on, `ddl-auto=update`, template cache off | stage: SQL off,
   `update`, cache on | prod: SQL off, `validate`, cache on). docker-compose

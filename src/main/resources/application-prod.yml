@@ -8,7 +8,7 @@ spring:
     cache: true
   datasource:
     # No localhost default in production: DB_HOST must be set explicitly.
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME:ssts_pr}
+    url: jdbc:postgresql://${x}:${DB_PORT:5432}/${DB_NAME:ssts_pr}
   jpa:
     hibernate:
       ddl-auto: validate

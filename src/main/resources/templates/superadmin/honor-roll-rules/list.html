@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Honor Roll Rules | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1>Honor Roll Rules</h1>
+          <p>
+            Each rule states the thresholds a student must clear to earn an honor. A student qualifies on the minimum
+            GPA, on the minimum grade percentage, or on either one; the minimum grade percentage is left blank for
+            schools on a GPA-only scale. The minimum GPA cannot exceed 5 and the minimum grade percentage cannot exceed
+            100. Deactivated rules are kept but never evaluated.
+          </p>
+        </div>
+        <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <div class="admin-toolbar">
+          <a th:href="@{/superadmin/honor-roll-rules/new}" class="button">+ New honor roll rule</a>
+        </div>
+
+        <table class="admin-table admin-table--honor-roll-rules" th:if="${!rules.isEmpty()}">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Min GPA</th>
+              <th>Min Grade %</th>
+              <th>Weighted</th>
+              <th>Active</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="rule : ${rules}">
+              <td th:text="${rule.name}">Name</td>
+              <td th:text="${rule.minGpa}">3.50</td>
+              <td th:text="${rule.minGradePercentage} ?: '—'">90.00</td>
+              <td th:text="${rule.isWeighted} ? 'Weighted' : 'Unweighted'">Unweighted</td>
+              <td th:text="${rule.isActive} ? 'Active' : 'Deactivated'">Active</td>
+              <td class="actions">
+                <a th:href="@{'/superadmin/honor-roll-rules/' + ${rule.id} + '/edit'}">Edit</a>
+                <form
+                  th:action="@{'/superadmin/honor-roll-rules/' + ${rule.id} + '/delete'}"
+                  method="post"
+                  class="inline-delete"
+                  th:data-confirm='|Delete the honor roll rule "${rule.name}"?|'
+                >
+                  <button type="submit" class="delete-button">Delete</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p th:if="${rules.isEmpty()}">No honor roll rules yet. Create the first one.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+    <script th:src="@{/js/inline-delete.js}"></script>
+  </body>
+</html>

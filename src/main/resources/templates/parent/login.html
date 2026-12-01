@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parent Login | Sandy Springs Tamil School</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <style>
+      .login-form {
+        /* 430px, not 360px: the actions row holds Login + "Register as a
+           parent" + "Forgot password?" with no gap between the button and the first
+           link, and at 360px the third item wrapped onto a second line. */
+        max-width: 430px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 1.25rem;
+      }
+      .login-form .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+      .login-form label {
+        text-align: left;
+        font-weight: 600;
+        color: #fff;
+      }
+      .login-form input {
+        width: 100%;
+        padding: 0.65rem 0.85rem;
+        border: 1px solid #b9c5c8;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-family: 'Source Sans 3', sans-serif;
+        background: #0f2029;
+        color: #edf7fb;
+      }
+      /* Direct child only (">"). This existed to stop a full-width Login button
+         stretching when the button was a direct child of the column-flex
+         .login-form. The button now lives inside the .form-actions ROW, so an
+         unscoped descendant selector reached in and applied align-self:
+         flex-start as a flex item of that row -- overriding its align-items:
+         center and pinning the button above the two links. */
+      .login-form > .button {
+        align-self: flex-start;
+      }
+      .login-form .text-link {
+        color: #ffcf45;
+        text-decoration: underline;
+      }
+      .login-form .alert {
+        padding: 0.7rem 1rem;
+        border-radius: 6px;
+        font-size: 0.9rem;
+      }
+      .login-form .alert-error {
+        background: rgba(213, 66, 45, 0.15);
+        color: #f3a833;
+        border: 1px solid #f3a833;
+      }
+      .login-form .alert-success {
+        background: rgba(112, 214, 199, 0.15);
+        color: #a6eee4;
+        border: 1px solid #a6eee4;
+      }
+      /* One row, justified: Login at the left edge, "Register as a parent" beside
+         it, and "Forgot password?" pushed to the RIGHT edge so it lines up with
+         the right-hand end of the password field above. space-between is what
+         produces that alignment; a uniform gap leaves the last item stranded in
+         the middle. The container is 430px because at the old 360px the three
+         items (~374px) plus the spacing did not fit and the row wrapped. */
+      .form-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 0.6rem;
+      }
+      /* site.css gives every .button a margin-top: 12px, sized for a standalone
+         button on its own line. Inside this row it offset the Login button
+         DOWN: flex centres the margin box, so the button's visible box sat
+         12px lower than the two links, whose margin is 0. Zeroing it lets
+         align-items: center actually line the three up. */
+      .form-actions .button {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div>
+          <p class="eyebrow accent">PARENT PORTAL</p>
+          <h2>Parent login</h2>
+        </div>
+        <!--
+          Posts to the SHARED /login endpoint: there is one credential store
+            (ssts_users) and one password encoder, so a second authentication
+            endpoint would be a second implementation of the same check. What makes
+            this the parent page is the view, plus the parentLogin marker below --
+            LoginPageAwareFailureHandler uses it to bring a failed attempt back HERE
+            instead of to the staff form.
+          -->
+        <form th:action="@{/login}" method="post" class="login-form">
+          <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+          <input type="hidden" name="parentLogin" value="true" />
+          <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+          <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+
+          <div class="form-group">
+            <label for="username">Username or Email</label>
+            <input type="text" id="username" name="username" required autofocus autocomplete="username" />
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required autocomplete="current-password" />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button">Login</button>
+            <a th:href="@{/parent/register}" class="text-link">Register as a parent</a>
+            <a th:href="@{/forgot-password}" class="text-link">Forgot password?</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

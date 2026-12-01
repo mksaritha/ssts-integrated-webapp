@@ -2,26 +2,30 @@ package org.sstamilschool.controller;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import jakarta.validation.Valid;
+
 import org.sstamilschool.dto.RegisterRequest;
-import org.sstamilschool.service.LoginService;
+import org.sstamilschool.service.ParentRegistrationService;
 import org.sstamilschool.service.PasswordResetService;
 import org.sstamilschool.service.EmailService;
 
 @Controller
 public class LoginController {
 
-    private final LoginService loginService;
+    private final ParentRegistrationService parentRegistrationService;
     private final PasswordResetService passwordResetService;
     private final EmailService emailService;
 
-    public LoginController(LoginService loginService, PasswordResetService passwordResetService,
+    public LoginController(ParentRegistrationService parentRegistrationService,
+                           PasswordResetService passwordResetService,
                            EmailService emailService) {
-        this.loginService = loginService;
+        this.parentRegistrationService = parentRegistrationService;
         this.passwordResetService = passwordResetService;
         this.emailService = emailService;
     }
@@ -42,24 +46,34 @@ public class LoginController {
         return "login";
     }
 
+    /**
+     * Parent registration now lives at {@code /parent/register}
+     * ({@link ParentAuthController}). This URL is kept only so an old bookmark or
+     * a stale tab still lands somewhere useful -- it redirects rather than
+     * rendering a second copy of the form, because two forms would drift.
+     */
     @GetMapping("/register")
-    public String showRegister(Model model) {
-        return "register";
+    public String showRegister() {
+        return "redirect:/parent/register";
     }
 
+    /**
+     * Delegates to the same service the parent module uses, for a tab that was
+     * left open against the old form. New submissions go to
+     * {@code /parent/register}.
+     */
     @PostMapping("/register")
-    public String processRegister(@ModelAttribute RegisterRequest request,
-                                  Model model) {
-        if (request.getPassword() == null || !request.getPassword().equals(request.getConfirmPassword())) {
-            model.addAttribute("error", "Passwords do not match.");
-            return "register";
+    public String processRegister(@Valid @ModelAttribute("parentRegisterForm") RegisterRequest request,
+                                  BindingResult bindingResult, Model model) {
+        if (bindingResult.hasErrors()) {
+            return "redirect:/parent/register";
         }
         try {
-            loginService.register(request);
-            return "redirect:/login?registered";
-        } catch (Exception e) {
+            parentRegistrationService.registerParent(request);
+            return "redirect:/parent/login?registered";
+        } catch (IllegalArgumentException e) {
             model.addAttribute("error", e.getMessage());
-            return "register";
+            return "parent/register";
         }
     }
 

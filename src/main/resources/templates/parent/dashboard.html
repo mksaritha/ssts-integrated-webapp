@@ -45,14 +45,34 @@
             <a href="/calendar" class="button">View Calendar</a>
           </div>
           <div class="dashboard-card">
+            <!--
+              Both cards below used to link to pages that DO NOT EXIST:
+              /announcements and /volunteer are mapped by no controller, so they
+              fell through to anyRequest().authenticated() -- a 302 to /login when
+              logged out and a 404 for a logged-in parent. A dead ".button" on the
+              parent's own dashboard is worse than no button, so each now points
+              somewhere real.
+
+              The volunteer card now shows the parent's CURRENT answer as well as
+              the link, because a page you can only reach by clicking through is a
+              page nobody returns to. That is the whole point of letting a parent
+              change this themselves.
+            -->
             <h3>Announcements</h3>
             <p>Read the latest school news and updates.</p>
-            <a href="/announcements" class="button">View News</a>
+            <a href="/" class="button">View News</a>
           </div>
           <div class="dashboard-card">
             <h3>Volunteer</h3>
-            <p>Sign up for school events and volunteer opportunities.</p>
-            <a href="/volunteer" class="button">Volunteer</a>
+            <p th:if="${user.wantsToVolunteer}">
+              You are listed as willing to volunteer
+              <span th:if="${user.volunteerAreas}" th:text="'(' + ${user.volunteerAreas} + ')'">(areas)</span>. Thank
+              you!
+            </p>
+            <p th:unless="${user.wantsToVolunteer}">
+              Every Friday evening depends on families who give a hand. Tell us if you would like to volunteer.
+            </p>
+            <a th:href="@{/parent/volunteering}" class="button">Update volunteering</a>
           </div>
           <div class="dashboard-card">
             <h3>Contact</h3>

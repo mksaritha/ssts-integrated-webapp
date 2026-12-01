@@ -178,6 +178,8 @@ main {
 .inner {
   min-height: 520px;
   background: linear-gradient(130deg, #eff6f6, #fbfaf4);
+  display: flex;
+  flex-direction: column;
 }
 .page-hero {
   padding: 40px 0;
@@ -237,5 +239,43 @@ footer .wrap {
   }
   .page-hero {
     padding: 75px 0;
+  }
+}
+
+/* ==========================================================================
+   PAGE SCALE FOR SHORT VIEWPORTS -- applies to EVERY page.
+
+   This started life in donors.css scoped to the home page only
+   (html:has(.template-hero)), and was widened site-wide on 2026-10-03.
+
+   WHY IT IS HERE AND NOT IN A PAGE STYLESHEET: donors.css is loaded by only
+   17 of the 33 templates -- about/team/contact/calendar/gallery do not load it
+   -- so scoping the rule there silently left those pages unscaled. site.css is
+   the one stylesheet every single template links.
+
+   WHY IT WAS WIDENED: the header is ONE shared fragment (fragments/nav.html)
+   driven by ONE rule (.template-header nav a, 0.74rem, from
+   welcoming-template.css), with no per-page override anywhere. So the nav was
+   already the same font-size on every page, and the ONLY reason it looked
+   different on the home page was this zoom. The nav's rendered size is
+   0.74rem * --fit, i.e. it changes with window height, so no fixed font-size
+   could have made the other pages match it at more than one screen height.
+
+   - The scale is FLUID, not a step: 100vh / 1150px, and the clamp stops at 1,
+     so nothing is ever scaled UP and viewports >= 1150px tall are untouched.
+   - `vh` inside `zoom`ed content still resolves against the REAL viewport, not
+     the zoomed layout box. `zoom` is a render scale, nothing more.
+   - `zoom` needs a bare NUMBER; a percentage form silently resolves to 1.
+   - The 0.68 floor is a readability guard, not a fit guarantee. It only bites
+     below a ~782px window, where pages may scroll slightly.
+   - min-width 901px excludes mobile, which has its own breakpoints.
+   - `--fit` is a custom property rather than re-using the zoom value inline
+     because `zoom` cannot be read back inside calc(). donors.css reuses it for
+     the home hero's fill calculation.
+   ========================================================================== */
+@media (min-width: 901px) {
+  html {
+    --fit: clamp(0.68, calc(100vh / 1150px), 1);
+    zoom: var(--fit);
   }
 }

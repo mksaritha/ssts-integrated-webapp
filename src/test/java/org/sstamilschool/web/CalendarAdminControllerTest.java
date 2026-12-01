@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.sstamilschool.controller.CalendarAdminController;
 import org.sstamilschool.model.SstsCalendarEvent;
 import org.sstamilschool.service.CalendarAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,9 +33,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class CalendarAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean CalendarAdminService calendarAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
     // CacheAdminController shares /superadmin-free /api routes but is not loaded
     // here; no other service dependencies exist for this controller.
 

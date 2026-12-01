@@ -8,7 +8,10 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 
+import java.util.Set;
+
 import org.sstamilschool.model.SstsUser;
+import org.sstamilschool.service.FeatureFlagService;
 
 /**
  * Supplies the model attributes the shared navigation fragment
@@ -24,9 +27,21 @@ import org.sstamilschool.model.SstsUser;
  * <p>{@code isSuperAdmin} is derived from the ROLE (the existing ssts_roles row
  * named 'super_admin', via SstsUser.getAuthorities()), never from userType --
  * userType is routing-only, per AGENTS.md "Roles & auth".
+ *
+ * <p>Because this advice IS auto-detected by the @WebMvcTest slice, the
+ * {@code FeatureFlagService} dependency lands in every slice's context too --
+ * which is correct: the nav renders module links on every page, so the nav test
+ * genuinely asserts which modules appear. It is also why the released set is
+ * asked for ONCE here instead of once per template.
  */
 @ControllerAdvice
 public class CommonModelAdvice {
+
+    private final FeatureFlagService featureFlags;
+
+    public CommonModelAdvice(FeatureFlagService featureFlags) {
+        this.featureFlags = featureFlags;
+    }
 
     /**
      * True whenever the request carries a real authentication. This is broader
@@ -46,6 +61,25 @@ public class CommonModelAdvice {
         SstsUser user = sstsUserPrincipal();
         return user != null && user.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+    }
+
+    /**
+     * The released /superadmin module keys, for the nav submenu and the
+     * /superadmin cards.
+     *
+     * <p>A Set, and a plain {@code releasedModules.contains('donors')} test in
+     * the templates, because the alternative -- one boolean per module -- would
+     * make every future module a three-file edit (advice, nav, cards) instead of
+     * a seed row. Empty when nothing has been released, which is what the
+     * dashboard's empty state keys off.
+     *
+     * <p>This is display only. {@code FeatureFlagAuthorizationManager} is what
+     * actually refuses the URL; a template that forgets the {@code th:if} hides
+     * a link, it does not expose a module.
+     */
+    @ModelAttribute("releasedModules")
+    public Set<String> releasedModules() {
+        return featureFlags.releasedModuleKeys();
     }
 
     /**

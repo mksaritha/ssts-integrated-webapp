@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Section | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${section.id != null} ? 'Edit section' : 'New section'">Edit section</h1>
+          <p>
+            A section is one course meeting. The teacher must be a staff account, and the academic year uses the
+            <code>YYYY-YYYY</code> format the rest of the school system shares. A deactivated section is kept, not
+            deleted, so its enrolment history still resolves.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${section.id != null} ? @{/superadmin/sections/{id}(id=${section.id})} : @{/superadmin/sections}"
+          method="post"
+          class="admin-form"
+        >
+          <!--
+            Both pickers post a plain id, NOT a bound SstsCourse / SstsUser: binding
+            the entity would let a crafted POST carry a whole reference object, and
+            both are LAZY @ManyToOne, so a hand-built stub would reach save() as a
+            detached entity holding nothing but an id. The controller re-resolves
+            each id, so the reference can never dangle.
+          -->
+          <div class="form-group">
+            <label for="courseId">Course</label>
+            <select id="courseId" name="courseId" required>
+              <option value="">— choose a course —</option>
+              <option
+                th:each="course : ${courses}"
+                th:value="${course.id}"
+                th:text="${course.code + ' — ' + course.name}"
+                th:selected="${section.course != null and section.course.id == course.id}"
+              >
+                Course
+              </option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="teacherId">Teacher</label>
+            <select id="teacherId" name="teacherId" required>
+              <option value="">— choose a teacher —</option>
+              <option
+                th:each="staff : ${staffUsers}"
+                th:value="${staff.id}"
+                th:text="${staff.fullName}"
+                th:selected="${section.teacher != null and section.teacher.id == staff.id}"
+              >
+                Teacher
+              </option>
+            </select>
+            <small>Only staff accounts are listed. Parents and volunteers cannot be assigned to teach.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="room">Room</label>
+            <input
+              type="text"
+              id="room"
+              name="room"
+              th:value="${section.room}"
+              required
+              maxlength="50"
+              placeholder="B-12"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="period">Period</label>
+            <input type="number" id="period" name="period" th:value="${section.period}" min="1" step="1" required />
+          </div>
+
+          <div class="form-group">
+            <label for="capacity">Capacity</label>
+            <input
+              type="number"
+              id="capacity"
+              name="capacity"
+              th:value="${section.capacity}"
+              min="1"
+              step="1"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="academicYear">Academic year</label>
+            <input
+              type="text"
+              id="academicYear"
+              name="academicYear"
+              th:value="${section.academicYear}"
+              required
+              pattern="[0-9]{4}-[0-9]{4}"
+              maxlength="9"
+              placeholder="2026-2027"
+            />
+            <small>Four digits, a hyphen, then four digits.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="term">Term</label>
+            <input
+              type="text"
+              id="term"
+              name="term"
+              th:value="${section.term}"
+              required
+              maxlength="50"
+              placeholder="Fall"
+            />
+          </div>
+
+          <!--
+            An unchecked checkbox is simply ABSENT from the POST, so without the
+            hidden companion the "deactivate" answer would be indistinguishable
+            from a request that never mentioned the field -- and the entity
+            defaults isActive to true, making it impossible to CREATE an already
+            deactivated section.
+
+            ORDER IS LOAD-BEARING: Spring's data binder takes the FIRST submitted
+            value for a scalar property (TypeConverterDelegate walks the merged
+            values and stops at the first convertible one), so the checkbox must
+            come BEFORE the hidden fallback. Ticked submits true then false and
+            the true wins; unticked submits only the hidden false. Putting the
+            hidden input first silently pins every section to false.
+            SectionAdminControllerTest pins both directions.
+          -->
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" value="true" th:checked="${section.isIsActive}" />
+              Active
+            </label>
+            <input type="hidden" name="isActive" value="false" />
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button" th:text="${section.id != null} ? 'Save changes' : 'Create section'">
+              Save
+            </button>
+            <a th:href="@{/superadmin/sections}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

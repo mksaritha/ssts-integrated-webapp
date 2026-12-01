@@ -15,10 +15,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.controller.DonorAdminController;
 import org.sstamilschool.model.SstsDonor;
 import org.sstamilschool.service.DonorPhotoStorageService;
 import org.sstamilschool.service.DonorService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -50,10 +52,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class DonorAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean DonorService donorService;
     @MockitoBean DonorPhotoStorageService photoStorage;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     /**
      * TestSecurityConfig permits every URL but keeps @EnableMethodSecurity on, so
@@ -342,6 +350,26 @@ class DonorAdminControllerTest {
         verify(donorService).update(org.mockito.ArgumentMatchers.eq(1L), captor.capture());
         // The id comes from the PATH, not the body.
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getId()).isEqualTo(1L);
+    }
+
+    /**
+     * The Cancel link must carry the same "secondary" class as the other six
+     * super-admin forms. It used to say "button button--ghost", and
+     * <strong>button--ghost has no CSS rule anywhere in the project</strong> --
+     * so the link silently inherited the full primary gold-gradient treatment and
+     * rendered as a second primary button directly beside Save. Nothing renders
+     * a class that does not exist, so only a markup assertion can catch it.
+     */
+    @Test
+    void cancelLinkUsesTheSameSecondaryClassAsEveryOtherAdminForm() throws Exception {
+        when(photoStorage.isEnabled()).thenReturn(true);
+
+        String html = mvc.perform(get("/superadmin/donors/new").with(SUPER_ADMIN))
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                .contains("class=\"button secondary\"")
+                .doesNotContain("button--ghost");
     }
 
     private static org.springframework.test.web.servlet.ResultMatcher flashMessageContains(String fragment)

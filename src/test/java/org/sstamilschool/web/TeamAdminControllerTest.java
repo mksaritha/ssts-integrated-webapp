@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.sstamilschool.controller.TeamAdminController;
 import org.sstamilschool.model.SstsUser;
 import org.sstamilschool.service.TeamAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import java.util.List;
 
@@ -42,9 +43,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class TeamAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean TeamAdminService teamAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @BeforeEach
     void setup() {

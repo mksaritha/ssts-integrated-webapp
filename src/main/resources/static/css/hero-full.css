@@ -57,12 +57,22 @@
   place-items: center;
   position: relative;
 }
-/* Image slider */
+/* Image slider.
+   The height is bounded from ABOVE on purpose. A bare calc(75vh - 105px) grows
+   with the viewport, and on macOS "More Space" / "Larger Text" the CSS viewport
+   grows while the physical screen does not -- a 14" MBP goes 1512x982 ->
+   1728x1117 CSS px, which made the slider 632px -> 733px (+16%) and broke the
+   proportions of a layout whose other half is a FIXED-height donor column.
+   min() caps it at 640px, which is the height the slider already had at the
+   default 1512x982 setting, so the familiar look is preserved and only the
+   growth above it is removed. There is deliberately no min() floor: short
+   viewports (1366x768 -> 471px) should still shrink. The <=760px block below
+   resets this to height:auto, so mobile is unaffected. */
 .hero-slider {
   position: relative;
   width: 75%;
-  height: calc(75vh - 105px);
-  min-height: calc(75vh - 105px);
+  height: min(calc(75vh - 105px), 640px);
+  min-height: min(calc(75vh - 105px), 640px);
   overflow: hidden;
   border-radius: 0;
   border: 0;

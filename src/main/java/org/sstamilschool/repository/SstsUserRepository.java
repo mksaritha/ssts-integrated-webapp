@@ -52,6 +52,30 @@ public interface SstsUserRepository extends JpaRepository<SstsUser, Long> {
     @Query("SELECT u FROM SstsUser u LEFT JOIN FETCH u.role WHERE u.id = :id")
     Optional<SstsUser> findByIdWithRole(@Param("id") Long id);
 
+    /**
+     * The volunteer filter on the users list: only the parents who offered to
+     * help, with their areas.
+     *
+     * <p>{@code LEFT JOIN FETCH u.role} is required for the same reason
+     * {@link #findAllForAdmin()} uses it -- the list template reads
+     * {@code user.role}, and without the fetch that is a lazy load per row
+     * outside the transaction, which fails on rendering.
+     *
+     * <p>Filtered in the QUERY rather than in the template on purpose. Doing it
+     * in the template would keep fetching every user and filtering in memory,
+     * which is what made the volunteer interest effectively unqueryable before.
+     */
+    @Query("SELECT u FROM SstsUser u LEFT JOIN FETCH u.role "
+            + "WHERE u.wantsToVolunteer = true ORDER BY u.userType ASC, u.fullName ASC")
+    List<SstsUser> findAllVolunteersForAdmin();
+
+    /**
+     * How many parents have offered to volunteer, for the count on the list
+     * page. Returns {@code long}, not {@code boolean}, deliberately: a derived
+     * count that matches no rows must not be unboxed from a null.
+     */
+    long countByWantsToVolunteerTrue();
+
     // Counts for the Reports module (later wave) and last-super-admin protection
     long countByRoleId(Long roleId);
 

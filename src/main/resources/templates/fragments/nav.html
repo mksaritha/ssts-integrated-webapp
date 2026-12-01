@@ -59,6 +59,26 @@
 
       The logout form is a POST because Spring Security 6 form logout 404/405s
       on GET; Thymeleaf injects the CSRF token into it via th:action.
+
+      PARENT MODULE: one nav entry, "Parent Login", which lands on the
+      parent-branded page (/parent/login). That page carries its own
+      "Register as a parent" link, so a second nav item would only duplicate it.
+
+      It is gated on ${not isAuthenticated} -- once someone is logged in the
+      Dashboard link covers them, and offering "log in" to a logged-in visitor is
+      noise. It is a flat <a> on purpose: nav-dropdown.js has its wrapper list
+      hardcoded to two entries and returns early for anything else, so a third
+      dropdown would mean edits in five places for no benefit.
+
+      /parent/register is marked active here too, because it is reached FROM this
+      nav item and should not look like a dead end.
+
+      THIS COMMENT BLOCK IS DELIBERATELY OUTSIDE the th:fragment element.
+      Thymeleaf copies HTML comments into the response, so any note placed inside
+      the fragment ships on all 31 pages. That is not cosmetic: NavFragmentTest
+      asserts the string "nav-superadmin" does NOT appear for a logged-out
+      visitor, so naming that class in a comment shipped from inside the fragment
+      fails that test. Keep commentary here, above the fragment.
     -->
     <header class="template-header wrap" th:fragment="nav">
       <a th:href="@{/}" class="header-logo">
@@ -97,6 +117,13 @@
           >Dashboard</a
         >
 
+        <a
+          th:if="${not isAuthenticated}"
+          th:href="@{/parent/login}"
+          th:classappend="${currentPath == '/parent/login' or currentPath == '/parent/register'} ? 'active' : ''"
+          >Parent Login</a
+        >
+
         <div
           class="nav-superadmin"
           th:if="${isSuperAdmin}"
@@ -110,70 +137,215 @@
             >Super Admin</a
           >
           <ul class="nav-submenu">
+            <!--
+              The Overview item is NOT feature-flagged. It is the module space
+              root and must stay reachable, because it is also where the "no
+              modules released yet" empty state is rendered.
+            -->
             <li>
               <a th:href="@{/superadmin}" th:classappend="${currentPath == '/superadmin'} ? 'active' : ''">Overview</a>
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('announcements')}">
               <a
                 th:href="@{/superadmin/announcements}"
                 th:classappend="${currentPath.startsWith('/superadmin/announcements')} ? 'active' : ''"
                 >Announcements</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('calendar')}">
               <a
                 th:href="@{/superadmin/calendar}"
                 th:classappend="${currentPath.startsWith('/superadmin/calendar')} ? 'active' : ''"
                 >Calendar Events</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('gallery')}">
               <a
                 th:href="@{/superadmin/gallery}"
                 th:classappend="${currentPath.startsWith('/superadmin/gallery')} ? 'active' : ''"
                 >Gallery Admin</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('team')}">
               <a
                 th:href="@{/superadmin/team}"
                 th:classappend="${currentPath.startsWith('/superadmin/team')} ? 'active' : ''"
                 >Team Members</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('users')}">
               <a
                 th:href="@{/superadmin/users}"
                 th:classappend="${currentPath.startsWith('/superadmin/users')} ? 'active' : ''"
                 >Users</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('roles')}">
               <a
                 th:href="@{/superadmin/roles}"
                 th:classappend="${currentPath.startsWith('/superadmin/roles')} ? 'active' : ''"
                 >Roles</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('locations')}">
+              <a
+                th:href="@{/superadmin/locations}"
+                th:classappend="${currentPath.startsWith('/superadmin/locations')} ? 'active' : ''"
+                >Locations</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('attendance-reasons')}">
+              <a
+                th:href="@{/superadmin/attendance-reasons}"
+                th:classappend="${currentPath.startsWith('/superadmin/attendance-reasons')} ? 'active' : ''"
+                >Attendance Reasons</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('doctors')}">
+              <a
+                th:href="@{/superadmin/doctors}"
+                th:classappend="${currentPath.startsWith('/superadmin/doctors')} ? 'active' : ''"
+                >Doctors</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('donors')}">
               <a
                 th:href="@{/superadmin/donors}"
                 th:classappend="${currentPath.startsWith('/superadmin/donors')} ? 'active' : ''"
                 >Donors</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('donations')}">
               <a
                 th:href="@{/superadmin/donations}"
                 th:classappend="${currentPath.startsWith('/superadmin/donations')} ? 'active' : ''"
                 >Donations</a
               >
             </li>
-            <li>
+            <li th:if="${releasedModules.contains('attendance-statuses')}">
+              <a
+                th:href="@{/superadmin/attendance-statuses}"
+                th:classappend="${currentPath.startsWith('/superadmin/attendance-statuses')} ? 'active' : ''"
+                >Attendance Statuses</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('reports')}">
               <a
                 th:href="@{/superadmin/reports}"
                 th:classappend="${currentPath.startsWith('/superadmin/reports')} ? 'active' : ''"
                 >Reports</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('enrollment-reasons')}">
+              <a
+                th:href="@{/superadmin/enrollment-reasons}"
+                th:classappend="${currentPath.startsWith('/superadmin/enrollment-reasons')} ? 'active' : ''"
+                >Enrollment Reasons</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('truancy-rules')}">
+              <a
+                th:href="@{/superadmin/truancy-rules}"
+                th:classappend="${currentPath.startsWith('/superadmin/truancy-rules')} ? 'active' : ''"
+                >Truancy Rules</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('courses')}">
+              <a
+                th:href="@{/superadmin/courses}"
+                th:classappend="${currentPath.startsWith('/superadmin/courses')} ? 'active' : ''"
+                >Courses</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('classrooms')}">
+              <a
+                th:href="@{/superadmin/classrooms}"
+                th:classappend="${currentPath.startsWith('/superadmin/classrooms')} ? 'active' : ''"
+                >Classrooms</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('sections')}">
+              <a
+                th:href="@{/superadmin/sections}"
+                th:classappend="${currentPath.startsWith('/superadmin/sections')} ? 'active' : ''"
+                >Sections</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('attendance-sessions')}">
+              <a
+                th:href="@{/superadmin/attendance-sessions}"
+                th:classappend="${currentPath.startsWith('/superadmin/attendance-sessions')} ? 'active' : ''"
+                >Attendance Sessions</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('attendance-entries')}">
+              <a
+                th:href="@{/superadmin/attendance-entries}"
+                th:classappend="${currentPath.startsWith('/superadmin/attendance-entries')} ? 'active' : ''"
+                >Attendance Entries</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('enrollment-history')}">
+              <a
+                th:href="@{/superadmin/enrollment-history}"
+                th:classappend="${currentPath.startsWith('/superadmin/enrollment-history')} ? 'active' : ''"
+                >Enrollment History</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('test-types')}">
+              <a
+                th:href="@{/superadmin/test-types}"
+                th:classappend="${currentPath.startsWith('/superadmin/test-types')} ? 'active' : ''"
+                >Test Types</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('test-scores')}">
+              <a
+                th:href="@{/superadmin/test-scores}"
+                th:classappend="${currentPath.startsWith('/superadmin/test-scores')} ? 'active' : ''"
+                >Test Scores</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('grading-scales')}">
+              <a
+                th:href="@{/superadmin/grading-scales}"
+                th:classappend="${currentPath.startsWith('/superadmin/grading-scales')} ? 'active' : ''"
+                >Grading Scales</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('assignment-categories')}">
+              <a
+                th:href="@{/superadmin/assignment-categories}"
+                th:classappend="${currentPath.startsWith('/superadmin/assignment-categories')} ? 'active' : ''"
+                >Assignment Categories</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('assignments')}">
+              <a
+                th:href="@{/superadmin/assignments}"
+                th:classappend="${currentPath.startsWith('/superadmin/assignments')} ? 'active' : ''"
+                >Assignments</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('assignment-grades')}">
+              <a
+                th:href="@{/superadmin/assignment-grades}"
+                th:classappend="${currentPath.startsWith('/superadmin/assignment-grades')} ? 'active' : ''"
+                >Assignment Grades</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('schedules')}">
+              <a
+                th:href="@{/superadmin/schedules}"
+                th:classappend="${currentPath.startsWith('/superadmin/schedules')} ? 'active' : ''"
+                >Schedules</a
+              >
+            </li>
+            <li th:if="${releasedModules.contains('honor-roll-rules')}">
+              <a
+                th:href="@{/superadmin/honor-roll-rules}"
+                th:classappend="${currentPath.startsWith('/superadmin/honor-roll-rules')} ? 'active' : ''"
+                >Honor Roll Rules</a
               >
             </li>
           </ul>

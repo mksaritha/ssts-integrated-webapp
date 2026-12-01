@@ -50,6 +50,29 @@ public class SstsUser implements UserDetails, Serializable {
     @Column(nullable = false)
     private boolean receiveVolunteerUpdates = true;
 
+    /**
+     * A parent asking to VOLUNTEER. Deliberately NOT the same field as
+     * {@code receiveVolunteerUpdates}: that one is a marketing opt-in ("email me
+     * about volunteering"), this one is an offer of help. They were conflated
+     * until the parent volunteer-intake work split them, because a parent eager
+     * to help may not want the email, and one who wants the email may not want
+     * to help -- collapsing them loses both answers.
+     */
+    @Column(nullable = false)
+    private boolean wantsToVolunteer = false;
+
+    /**
+     * Comma-separated volunteering areas, e.g. {@code "teaching_tamil, events"}.
+     * A String rather than a join table: the vocabulary is a short FIXED list, so
+     * a normalised table would buy nothing but a second entity to maintain. The
+     * vocabulary is constrained by {@code chk_ssts_users_volunteer_areas} in
+     * sql/schema.sql and re-checked in Java by VolunteerAreas, because a CHECK
+     * is invisible to this project's tests (every repository is mocked) and
+     * would otherwise surface as a raw 500.
+     */
+    @Column(columnDefinition = "TEXT")
+    private String volunteerAreas;
+
     @Column(nullable = false)
     private boolean isActive = true;
 
@@ -165,6 +188,12 @@ public class SstsUser implements UserDetails, Serializable {
 
     public boolean isReceiveVolunteerUpdates() { return receiveVolunteerUpdates; }
     public void setReceiveVolunteerUpdates(boolean receiveVolunteerUpdates) { this.receiveVolunteerUpdates = receiveVolunteerUpdates; }
+
+    public boolean isWantsToVolunteer() { return wantsToVolunteer; }
+    public void setWantsToVolunteer(boolean wantsToVolunteer) { this.wantsToVolunteer = wantsToVolunteer; }
+
+    public String getVolunteerAreas() { return volunteerAreas; }
+    public void setVolunteerAreas(String volunteerAreas) { this.volunteerAreas = volunteerAreas; }
 
     public boolean isActive() { return isActive; }
     public void setActive(boolean active) { isActive = active; }

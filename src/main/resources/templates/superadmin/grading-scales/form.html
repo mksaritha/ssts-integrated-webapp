@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Grading Scale | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${scale.id != null} ? 'Edit grading scale' : 'New grading scale'">Edit grading scale</h1>
+          <p>
+            Define the numeric boundaries for each letter grade. The active default scale is used for report cards and
+            transcripts. Boundaries must be strictly descending (A &gt; B &gt; C &gt; D).
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${scale.id != null} ? @{/superadmin/grading-scales/{id}(id=${scale.id})} : @{/superadmin/grading-scales}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              th:value="${scale.name}"
+              required
+              maxlength="100"
+              placeholder="Standard 100-point scale"
+            />
+            <small>Up to 100 characters.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="minA">Minimum A</label>
+            <input
+              type="number"
+              id="minA"
+              name="minA"
+              th:value="${scale.minA}"
+              step="0.01"
+              required
+              placeholder="90.00"
+            />
+            <small>Lowest numeric score that earns an A.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="minB">Minimum B</label>
+            <input
+              type="number"
+              id="minB"
+              name="minB"
+              th:value="${scale.minB}"
+              step="0.01"
+              required
+              placeholder="80.00"
+            />
+            <small>Lowest numeric score that earns a B.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="minC">Minimum C</label>
+            <input
+              type="number"
+              id="minC"
+              name="minC"
+              th:value="${scale.minC}"
+              step="0.01"
+              required
+              placeholder="70.00"
+            />
+            <small>Lowest numeric score that earns a C.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="minD">Minimum D</label>
+            <input
+              type="number"
+              id="minD"
+              name="minD"
+              th:value="${scale.minD}"
+              step="0.01"
+              required
+              placeholder="60.00"
+            />
+            <small>Lowest numeric score that earns a D.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isWeighted" th:checked="${scale.isWeighted}" />
+              Weighted GPA
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isDefault" th:checked="${scale.isDefault}" />
+              Default scale
+            </label>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" th:checked="${scale.isActive}" />
+              Active
+            </label>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${scale.id != null} ? 'Save changes' : 'Create grading scale'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/grading-scales}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

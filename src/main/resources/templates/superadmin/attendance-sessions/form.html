@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Attendance Session | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${attendanceSession.id != null} ? 'Edit attendance session' : 'New attendance session'">
+            Edit attendance session
+          </h1>
+          <p>
+            A session is one attendance-taking event. A section can only have one session per date and period, so an
+            existing session for the same slot cannot be added twice. Leave the period blank for a whole-day session.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${attendanceSession.id != null} ? @{/superadmin/attendance-sessions/{id}(id=${attendanceSession.id})} : @{/superadmin/attendance-sessions}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="sectionId">Section</label>
+            <select id="sectionId" name="sectionId" required>
+              <option value="">— Select a section —</option>
+              <option
+                th:each="section : ${sections}"
+                th:value="${section.id}"
+                th:selected="${attendanceSession.section != null and section.id == attendanceSession.section.id}"
+                th:text="${section.room} + (${section.course != null} ? ' — ' + ${section.course.name} : '')"
+              >
+                Section
+              </option>
+            </select>
+            <small>The section this session is taken for.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="sessionDate">Session date</label>
+            <input
+              type="date"
+              id="sessionDate"
+              name="sessionDate"
+              th:value="${attendanceSession.sessionDate}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="period">Period</label>
+            <input type="number" id="period" name="period" min="1" step="1" th:value="${attendanceSession.period}" />
+            <small>Optional. Leave blank for a whole-day session.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="attendanceMode">Attendance mode</label>
+            <select id="attendanceMode" name="attendanceMode" required>
+              <option
+                th:each="mode : ${attendanceModes}"
+                th:value="${mode}"
+                th:selected="${mode == attendanceSession.attendanceMode}"
+                th:text="${mode}"
+              >
+                daily
+              </option>
+            </select>
+            <small>How attendance is taken for this session: once a day, once a week, or per period.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" value="true" th:checked="${attendanceSession.isIsActive}" />
+              Active
+            </label>
+            <small>Untick to keep the session on record without taking attendance through it.</small>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${attendanceSession.id != null} ? 'Save changes' : 'Create attendance session'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/attendance-sessions}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

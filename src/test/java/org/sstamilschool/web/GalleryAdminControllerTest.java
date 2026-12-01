@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.sstamilschool.controller.GalleryAdminController;
 import org.sstamilschool.model.SstsGalleryEvent;
 import org.sstamilschool.service.GalleryAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,9 +35,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class GalleryAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean GalleryAdminService galleryAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @BeforeEach
     void setup() {

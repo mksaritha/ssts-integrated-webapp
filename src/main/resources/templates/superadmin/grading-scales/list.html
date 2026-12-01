@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grading Scales | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1>Grading Scales</h1>
+          <p>
+            A grading scale defines the numeric boundaries for letter grades and whether it uses weighted GPA
+            calculation. Only one scale can be marked as the default at a time.
+          </p>
+        </div>
+        <div th:if="${message}" class="alert alert-success" th:text="${message}"></div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <div class="admin-toolbar">
+          <a th:href="@{/superadmin/grading-scales/new}" class="button">+ New grading scale</a>
+        </div>
+
+        <table class="admin-table admin-table--grading-scales" th:if="${!scales.isEmpty()}">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Min A</th>
+              <th>Min B</th>
+              <th>Min C</th>
+              <th>Min D</th>
+              <th>Weighted</th>
+              <th>Default</th>
+              <th>Active</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr th:each="scale : ${scales}">
+              <td th:text="${scale.name}">Scale name</td>
+              <td th:text="${scale.minA}">90.00</td>
+              <td th:text="${scale.minB}">80.00</td>
+              <td th:text="${scale.minC}">70.00</td>
+              <td th:text="${scale.minD}">60.00</td>
+              <td th:text="${scale.isWeighted} ? 'Yes' : 'No'">Yes</td>
+              <td th:text="${scale.isDefault} ? 'Yes' : 'No'">Yes</td>
+              <td th:text="${scale.isActive} ? 'Active' : 'Deactivated'">Active</td>
+              <td class="actions">
+                <a th:href="@{'/superadmin/grading-scales/' + ${scale.id} + '/edit'}">Edit</a>
+                <form
+                  th:action="@{'/superadmin/grading-scales/' + ${scale.id} + '/delete'}"
+                  method="post"
+                  class="inline-delete"
+                  th:data-confirm='|Delete grading scale "${scale.name}"?|'
+                >
+                  <button type="submit" class="delete-button">Delete</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p th:if="${scales.isEmpty()}">No grading scales yet. Create the first one.</p>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+    <script th:src="@{/js/inline-delete.js}"></script>
+  </body>
+</html>

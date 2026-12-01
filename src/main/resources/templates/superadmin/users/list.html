@@ -44,7 +44,27 @@
 
         <div class="admin-toolbar">
           <a th:href="@{/superadmin/users/new}" class="button">+ New user</a>
+          <!--
+            Volunteer filter. Without it the parents who offered to help are
+            readable only by opening each of the 18 user forms one at a time,
+            which is why the intake was effectively write-only. Two plain links
+            rather than a <select> + script: it is a GET, so both states are
+            bookmarkable and work with JavaScript disabled.
+
+            The two links are mutually exclusive th:if blocks, NOT one link with a
+            th:classappend, so the active one is a real link (restorable, and
+            announced as current) rather than dead text.
+          -->
+          <a th:if="${!onlyVolunteers}" th:href="@{/superadmin/users(volunteer=yes)}" class="button secondary">
+            Show volunteers (<span th:text="${volunteerCount}">0</span>)
+          </a>
+          <a th:if="${onlyVolunteers}" th:href="@{/superadmin/users}" class="button secondary"> Show all users </a>
         </div>
+
+        <p th:if="${onlyVolunteers}" class="form-hint">
+          Showing the <span th:text="${users.size()}">0</span> user(s) who offered to volunteer. Their areas are on each
+          user's form.
+        </p>
 
         <table class="admin-table admin-table--users" th:if="${!users.isEmpty()}">
           <thead>
@@ -85,7 +105,18 @@
           </tbody>
         </table>
 
-        <p th:if="${users.isEmpty()}">No users yet. Create the first one.</p>
+        <!--
+          Two empty states, not one. The generic "no users at all, make one" copy
+          is actively wrong when the volunteer filter is on and nobody has
+          volunteered yet -- it tells the admin to go create a user, which is not
+          what happened and not what they want.
+
+          The wording is deliberately NOT quoted verbatim in this comment: Thymeleaf
+          copies HTML comments into the response, so a test asserting the generic
+          text is ABSENT would match this note instead of the rendered paragraph.
+        -->
+        <p th:if="${users.isEmpty() and onlyVolunteers}">No users have offered to volunteer yet.</p>
+        <p th:if="${users.isEmpty() and !onlyVolunteers}">No users yet. Create the first one.</p>
       </section>
     </main>
 

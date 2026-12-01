@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Honor Roll Rule | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${rule.id != null} ? 'Edit honor roll rule' : 'New honor roll rule'">Edit honor roll rule</h1>
+          <p>
+            The minimum GPA is required and cannot exceed 5. The minimum grade percentage is optional and cannot exceed
+            100; leave it blank on a GPA-only scale.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${rule.id != null} ? @{/superadmin/honor-roll-rules/{id}(id=${rule.id})} : @{/superadmin/honor-roll-rules}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              th:value="${rule.name}"
+              required
+              maxlength="100"
+              placeholder="Gold Honor Roll"
+            />
+            <small
+              >How this honor is named on report cards and award certificates, for example "Gold Honor Roll".</small
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="minGpa">Min GPA</label>
+            <input
+              type="number"
+              id="minGpa"
+              name="minGpa"
+              th:value="${rule.minGpa}"
+              min="0"
+              max="5"
+              step="0.01"
+              required
+            />
+            <small>The lowest GPA that qualifies for this honor. Between 0 and 5.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="minGradePercentage">Min Grade %</label>
+            <input
+              type="number"
+              id="minGradePercentage"
+              name="minGradePercentage"
+              th:value="${rule.minGradePercentage}"
+              min="0"
+              max="100"
+              step="0.01"
+            />
+            <small>
+              Optional. The lowest grade percentage that qualifies for this honor, for standards-based grading where a
+              grade is a percentage rather than a GPA. Leave blank to rely on the GPA alone.
+            </small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" id="isWeighted" name="isWeighted" value="true" th:checked="${rule.isWeighted}" />
+              Weighted
+            </label>
+            <small>Tick when the minimum GPA is measured on the weighted scale rather than the unweighted one.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" id="isActive" name="isActive" value="true" th:checked="${rule.isActive}" />
+              Active
+            </label>
+            <small>An inactive rule is kept for reference but is never evaluated.</small>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="button"
+              th:text="${rule.id != null} ? 'Save changes' : 'Create honor roll rule'"
+            >
+              Save
+            </button>
+            <a th:href="@{/superadmin/honor-roll-rules}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

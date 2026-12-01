@@ -15,6 +15,7 @@ import org.sstamilschool.controller.UserAdminController;
 import org.sstamilschool.model.SstsRole;
 import org.sstamilschool.model.SstsUser;
 import org.sstamilschool.service.UserAdminService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -29,6 +30,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -43,9 +45,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class UserAdminControllerTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
 
     @MockitoBean UserAdminService userAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @BeforeEach
     void setup() {
@@ -66,6 +74,18 @@ class UserAdminControllerTest {
         user.setReceiveVolunteerUpdates(true);
 
         Mockito.when(userAdminService.findAll()).thenReturn(List.of(user));
+        SstsUser volunteer = new SstsUser();
+        volunteer.setId(2L);
+        volunteer.setFullName("Priya Volunteer");
+        volunteer.setUsername("priya_v");
+        volunteer.setEmail("priya@sstschool.org");
+        volunteer.setUserType("parent");
+        volunteer.setActive(true);
+        volunteer.setRole(role);
+        volunteer.setWantsToVolunteer(true);
+        volunteer.setVolunteerAreas("teaching_tamil, events");
+        Mockito.when(userAdminService.findVolunteers()).thenReturn(List.of(volunteer));
+        Mockito.when(userAdminService.countVolunteers()).thenReturn(1L);
         Mockito.when(userAdminService.findById(1L)).thenReturn(user);
         Mockito.when(userAdminService.newUser()).thenReturn(newUser());
         Mockito.when(userAdminService.findAllRoles()).thenReturn(List.of(role));
@@ -307,5 +327,79 @@ class UserAdminControllerTest {
     @Test void nonSuperAdminGetsForbidden() throws Exception {
         mvc.perform(get("/superadmin/users").with(user("parent1").roles("USER")))
                 .andExpect(status().isForbidden());
+    }
+
+    // ------------------------------------------------------------ volunteering
+
+    /**
+     * The filter is the whole point of the intake: without it the parents who
+     * offered to help are readable only by opening each user form individually.
+     * It must switch the QUERY, not filter the already-fetched list in the
+     * template -- so this asserts the service call, not just the rendered rows.
+     */
+    @Test void theVolunteerFilterSwitchesTheQuery() throws Exception {
+        mvc.perform(get("/superadmin/users").param("volunteer", "yes")
+                        .with(user("ssts_admin").roles("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("onlyVolunteers", true))
+                .andExpect(content().string(containsString("Priya Volunteer")))
+                // and the unfiltered user is NOT on the page
+                .andExpect(content().string(not(containsString("test@sstschool.org"))));
+
+        Mockito.verify(userAdminService).findVolunteers();
+        Mockito.verify(userAdminService, Mockito.never()).findAll();
+    }
+
+    @Test void theDefaultListIsUnfiltered() throws Exception {
+        mvc.perform(get("/superadmin/users").with(user("ssts_admin").roles("SUPER_ADMIN")))
+                .andExpect(model().attribute("onlyVolunteers", false))
+                .andExpect(content().string(containsString("Test User")))
+                // the count is shown so the admin knows the filter is worth using
+                .andExpect(content().string(containsString("Show volunteers")));
+
+        Mockito.verify(userAdminService).findAll();
+        Mockito.verify(userAdminService, Mockito.never()).findVolunteers();
+    }
+
+    /**
+     * An unknown value for the filter param must fall back to the FULL list, not
+     * an empty one. Filtering to nothing because a value was mistyped is the
+     * worst possible reading of "show volunteers".
+     */
+    @Test void anUnrecognisedVolunteerParamFallsBackToTheFullList() throws Exception {
+        mvc.perform(get("/superadmin/users").param("volunteer", "banana")
+                        .with(user("ssts_admin").roles("SUPER_ADMIN")))
+                .andExpect(model().attribute("onlyVolunteers", false))
+                .andExpect(content().string(containsString("Test User")));
+    }
+
+    /**
+     * The empty state must not claim there are no USERS when the filter is simply
+     * on and nobody has volunteered yet -- that sends the admin off to create one.
+     */
+    @Test void theVolunteerEmptyStateDoesNotClaimThereAreNoUsers() throws Exception {
+        Mockito.when(userAdminService.findVolunteers()).thenReturn(List.of());
+
+        mvc.perform(get("/superadmin/users").param("volunteer", "yes")
+                        .with(user("ssts_admin").roles("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("No users have offered to volunteer yet")))
+                .andExpect(content().string(not(containsString("Create the first one"))));
+    }
+
+    /**
+     * The admin form must expose both fields, or an intake collected from parents
+     * can never be corrected by hand.
+     */
+    @Test void theUserFormExposesTheVolunteeringFields() throws Exception {
+        String html = mvc.perform(get("/superadmin/users/1/edit")
+                        .with(user("ssts_admin").roles("SUPER_ADMIN")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        org.assertj.core.api.Assertions.assertThat(html)
+                .contains("name=\"wantsToVolunteer\"")
+                .contains("name=\"volunteerAreas\"")
+                .contains("teaching_tamil");
     }
 }

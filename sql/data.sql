@@ -536,3 +536,147 @@ FROM (VALUES
 WHERE NOT EXISTS (
     SELECT 1 FROM ssts_donors d WHERE lower(d.name) = lower(v.name)
 );
+
+
+-- ==========================================================================
+-- LOOKUP AND CONFIG SEEDS
+-- ==========================================================================
+
+-- Attendance statuses
+INSERT INTO ssts_attendance_statuses (code, label, sort_order, is_excused)
+SELECT v.code, v.label, v.sort_order, v.is_excused
+FROM (VALUES
+    ('present',              'Present',               1, false),
+    ('absent_excused',       'Absent (Excused)',      2, true),
+    ('absent_unexcused',     'Absent (Unexcused)',    3, false),
+    ('tardy',                'Tardy',                 4, false),
+    ('early_dismissal',      'Early Dismissal',       5, false),
+    ('field_trip',           'Field Trip',            6, false)
+) AS v(code, label, sort_order, is_excused)
+WHERE NOT EXISTS (SELECT 1 FROM ssts_attendance_statuses WHERE code = v.code);
+
+-- Attendance reasons
+INSERT INTO ssts_attendance_reasons (code, label)
+SELECT v.code, v.label
+FROM (VALUES
+    ('illness',           'Illness'),
+    ('vacation',          'Vacation'),
+    ('medical',           'Medical'),
+    ('religious',         'Religious'),
+    ('family_emergency',  'Family Emergency'),
+    ('other',             'Other')
+) AS v(code, label)
+WHERE NOT EXISTS (SELECT 1 FROM ssts_attendance_reasons WHERE code = v.code);
+
+-- Enrollment reasons
+INSERT INTO ssts_enrollment_reasons (code, label)
+SELECT v.code, v.label
+FROM (VALUES
+    ('new_enrollment',  'New Enrollment'),
+    ('transfer_in',     'Transfer In'),
+    ('transfer_out',    'Transfer Out'),
+    ('withdrawal',      'Withdrawal'),
+    ('graduation',      'Graduation')
+) AS v(code, label)
+WHERE NOT EXISTS (SELECT 1 FROM ssts_enrollment_reasons WHERE code = v.code);
+
+-- Default truancy rules (configurable by admin)
+INSERT INTO ssts_truancy_rules (min_age, max_age, threshold_days, threshold_period_days)
+SELECT 6, 16, 10, 30
+WHERE NOT EXISTS (SELECT 1 FROM ssts_truancy_rules);
+
+-- Default grading scale (Standard A-F)
+INSERT INTO ssts_grading_scales (name, min_a, min_b, min_c, min_d, is_weighted, is_default)
+SELECT 'Standard', 90.00, 80.00, 70.00, 60.00, false, true
+WHERE NOT EXISTS (SELECT 1 FROM ssts_grading_scales WHERE name = 'Standard');
+
+-- Assignment categories
+INSERT INTO ssts_assignment_categories (name, default_weight)
+SELECT v.name, v.default_weight
+FROM (VALUES
+    ('Homework',    1.00),
+    ('Quiz',        1.00),
+    ('Test',        2.00),
+    ('Project',     2.00),
+    ('Participation', 0.50)
+) AS v(name, default_weight)
+WHERE NOT EXISTS (SELECT 1 FROM ssts_assignment_categories WHERE name = v.name);
+
+-- Test types
+INSERT INTO ssts_test_types (name, description)
+SELECT v.name, v.description
+FROM (VALUES
+    ('SAT', 'Scholastic Assessment Test'),
+    ('ACT', 'American College Testing'),
+    ('State Assessment', 'State-mandated standardized test')
+) AS v(name, description)
+WHERE NOT EXISTS (SELECT 1 FROM ssts_test_types WHERE name = v.name);
+
+-- Honor roll rules
+INSERT INTO ssts_honor_roll_rules (name, min_gpa, is_weighted)
+SELECT 'Standard Honor Roll', 3.50, false
+WHERE NOT EXISTS (SELECT 1 FROM ssts_honor_roll_rules WHERE name = 'Standard Honor Roll');
+
+-- ==========================================================================
+-- Feature flags: one row per /superadmin module, all NOT YET RELEASED.
+--
+-- Every module ships with is_enabled = false and readiness = 'development',
+-- so nothing is exposed to users until the school decides it is finished. The
+-- nav entry, the /superadmin card and the URL are all driven off is_enabled,
+-- so one UPDATE releases a module everywhere at once:
+--
+--   UPDATE ssts_feature_flags
+--      SET is_enabled = true, readiness = 'released', updated_at = CURRENT_TIMESTAMP
+--    WHERE module_key = 'donors';
+--
+-- readiness is set to 'released' in the same statement because
+-- chk_ssts_feature_flags_enable_requires_release refuses to enable a module
+-- that is not released -- that CHECK is the whole point of the table.
+--
+-- Like the donor seed, this is INSERT-if-absent and never a DELETE+INSERT, so
+-- re-running data.sql cannot silently switch a module OFF again. Flags are
+-- decisions the school makes; the seed must not undo them.
+-- ==========================================================================
+INSERT INTO ssts_feature_flags (module_key, display_name, readiness, is_enabled, notes)
+SELECT v.module_key, v.display_name, v.readiness, v.is_enabled, v.notes
+FROM (VALUES
+    ('announcements', 'Announcements', 'development', false, 'Public ticker on the home page, plus its admin CRUD.'),
+    ('calendar',      'Calendar',      'development', false, 'Public /calendar page and its admin CRUD.'),
+    ('gallery',       'Gallery',       'development', false, 'Public gallery plus uploads; storage is disabled by default.'),
+    ('team',          'Team',          'development', false, 'Public team page backed by staff/volunteer ssts_users rows.'),
+    ('users',         'Users',         'development', false, 'The only screen that edits the per-person columns.'),
+    ('roles',         'Roles',         'development', false, 'Role CRUD. Authorities are derived as ROLE_ + upper(name).'),
+    ('donors',        'Donors',        'development', false, 'Curated public donor list plus logo uploads.'),
+    ('donations',     'Donations',     'development', false, 'Append-only gift ledger. No totals are stored.'),
+    ('reports',       'Reports',       'development', false, 'Read-only counts, always live, never cached.'),
+    ('locations',     'Locations',     'development', false, 'Physical school sites. Retired via is_active plus end_date, never deleted.'),
+    ('doctors',       'Doctors',       'development', false, 'Emergency-contact roster linked from ssts_students.doctor_id.'),
+    ('enrollment-reasons', 'Enrollment Reasons', 'development', false, 'Lookup vocabulary for student entry and exit codes.'),
+    ('truancy-rules', 'Truancy Rules', 'development', false, 'Age range plus unexcused-day threshold that flags a student as truant.'),
+    ('attendance-reasons', 'Attendance Reasons', 'development', false, 'Lookup vocabulary for why a student was absent or tardy.'),
+    ('attendance-statuses', 'Attendance Statuses', 'development', false, 'Present/absent/tardy vocabulary a teacher assigns; is_excused drives the truancy count.'),
+
+    ('attendance',    'Attendance',    'development', false, 'Daily/weekly attendance entry, parent absence reporting, unexcused notifications, truancy flagging.'),
+    ('enrollment',    'Enrollment',    'development', false, 'Enrollment history, withdrawals, transfers, reason codes.'),
+    ('courses',       'Courses',       'development', false, 'Course catalog with credits, subjects, prerequisites.'),
+    ('sections',      'Sections',      'development', false, 'Scheduled course sections with teacher, room, period, capacity.'),
+    ('gradebook',     'Gradebook',     'development', false, 'Assignment categories, assignments, grade entry, grade lock, audit log.'),
+    ('grading-scales','Grading Scales','development', false, 'Configurable letter-grade boundaries and GPA calculation.'),
+    ('schedules',     'Schedules',     'development', false, 'Student schedule builder with conflict detection.'),
+    ('transcripts',   'Transcripts',   'development', false, 'Progress reports, report cards, official transcripts (PDF).'),
+    ('test-scores',   'Test Scores',   'development', false, 'Standardized test score storage and import.'),
+
+    ('classrooms',        'Classrooms',        'development', false, 'Physical learning spaces, sizes, locations and term dates.'),
+    ('attendance-sessions','Attendance Sessions','development', false, 'Attendance-taking events: one section, one date, one period or whole-day.'),
+    ('attendance-entries','Attendance Entries','development', false, 'Per-student marks for each attendance session with excuse and parent-notification tracking.'),
+    ('enrollment-history','Enrollment History','development', false, 'Student entry, exit and re-enrollment record with reasons and previous-school tracking.'),
+    ('test-types',        'Test Types',        'development', false, 'Vocabulary of standardized or internal assessments the school records scores for.'),
+    ('assignment-categories','Assignment Categories','development', false, 'Homework, quiz, test, project -- the categories that weight assignments in the gradebook.'),
+    ('assignments',       'Assignments',       'development', false, 'Teacher-created assignments linked to a section and category, with due dates and max points.'),
+    ('assignment-grades', 'Assignment Grades', 'development', false, 'Gradebook rows: one per student per assignment, with points, comments and lock state.'),
+    ('honor-roll-rules',  'Honor Roll Rules',  'development', false, 'GPA and grade-percentage thresholds that determine honor roll eligibility.')
+
+) AS v(module_key, display_name, readiness, is_enabled, notes)
+WHERE NOT EXISTS (
+    SELECT 1 FROM ssts_feature_flags f WHERE f.module_key = v.module_key
+);

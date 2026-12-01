@@ -325,11 +325,89 @@
   width: 16%;
 }
 
+/* --------------------------------------------------- attendance statuses */
+/* 6 columns, matching superadmin/attendance-statuses/list.html. Columns 4 and 5
+   (Excused / Active) are boolean flags and need more than the 6% they would get
+   by default: .admin-table th is uppercase + letter-spaced, so EXCUSED wraps
+   onto a second line at a token width. */
+.admin-table--attendance-statuses th:nth-child(1) {
+  width: 18%;
+} /* Code       */
+.admin-table--attendance-statuses th:nth-child(2) {
+  width: 28%;
+} /* Label      */
+.admin-table--attendance-statuses th:nth-child(3) {
+  width: 12%;
+} /* Sort Order */
+.admin-table--attendance-statuses th:nth-child(4) {
+  width: 11%;
+} /* Excused    */
+.admin-table--attendance-statuses th:nth-child(5) {
+  width: 13%;
+} /* Active     */
+.admin-table--attendance-statuses th:nth-child(6) {
+  width: 18%;
+} /* Actions    */
+
+.admin-table--enrollment-reasons th:nth-child(1) {
+  width: 22%;
+}
+.admin-table--enrollment-reasons th:nth-child(2) {
+  width: 40%;
+}
+.admin-table--enrollment-reasons th:nth-child(3) {
+  width: 10%;
+}
+.admin-table--enrollment-reasons th:nth-child(4) {
+  width: 18%;
+}
+
+/* locations module -- column order is a CONTRACT with
+   superadmin/locations/list.html: reordering a <th> silently hands the wrong
+   width to the wrong data. Widths sum to 100%. */
+.admin-table--locations th:nth-child(1) {
+  width: 20%;
+} /* Name    */
+.admin-table--locations th:nth-child(2) {
+  width: 14%;
+} /* City    */
+.admin-table--locations th:nth-child(3) {
+  width: 8%;
+} /* State   */
+.admin-table--locations th:nth-child(4) {
+  width: 16%;
+} /* Phone   */
+.admin-table--locations th:nth-child(5) {
+  width: 18%;
+} /* POC     */
+.admin-table--locations th:nth-child(6) {
+  width: 10%;
+} /* Active  */
+.admin-table--locations th:nth-child(7) {
+  width: 14%;
+} /* Actions */
+
 /* reports uses the same single set of widths across several tables that have
    two or three columns. Declared widths sum to 100% for the 3-column tables;
    for a 2-column table they sum to 80%, and under table-layout: fixed the
    remaining 20% is distributed across the two present columns (about 70/30),
    which is what Metric/Count and Role/Assigned-users want -- leave it as is. */
+.admin-table--doctors th:nth-child(1) {
+  width: 28%;
+} /* Name    */
+.admin-table--doctors th:nth-child(2) {
+  width: 20%;
+} /* Phone   */
+.admin-table--doctors th:nth-child(3) {
+  width: 14%;
+} /* Emergency */
+.admin-table--doctors th:nth-child(4) {
+  width: 14%;
+} /* Active  */
+.admin-table--doctors th:nth-child(5) {
+  width: 24%;
+} /* Actions */
+
 .admin-table--reports th:nth-child(1) {
   width: 60%;
 }
@@ -420,6 +498,73 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* --------------------------------------------------------- truancy rules */
+/* 7 columns, matching superadmin/truancy-rules/list.html. The four numbers are
+   short, so they only need enough width for the uppercased + letter-spaced
+   header ("THRESHOLD DAYS") not to wrap onto a second line. */
+.admin-table--truancy-rules th:nth-child(1) {
+  width: 11%;
+} /* Min age        */
+.admin-table--truancy-rules th:nth-child(2) {
+  width: 11%;
+} /* Max age        */
+.admin-table--truancy-rules th:nth-child(3) {
+  width: 16%;
+} /* Threshold days */
+.admin-table--truancy-rules th:nth-child(4) {
+  width: 14%;
+} /* Period days    */
+.admin-table--truancy-rules th:nth-child(5) {
+  width: 16%;
+} /* Notifications  */
+.admin-table--truancy-rules th:nth-child(6) {
+  width: 14%;
+} /* Active         */
+.admin-table--truancy-rules th:nth-child(7) {
+  width: 18%;
+} /* Actions        */
+
+/* -------------------------------------------------- attendance reasons */
+/* 4 columns, matching superadmin/attendance-reasons/list.html. The code is a
+   short lowercase token (family_emergency is the longest seeded one) and the
+   label is the wording shown on screens, so the label takes the bulk. */
+.admin-table--attendance-reasons th:nth-child(1) {
+  width: 22%;
+} /* Code    */
+.admin-table--attendance-reasons th:nth-child(2) {
+  width: 40%;
+} /* Label   */
+.admin-table--attendance-reasons th:nth-child(3) {
+  width: 14%;
+} /* Active  */
+.admin-table--attendance-reasons th:nth-child(4) {
+  width: 24%;
+} /* Actions */
+
+/* -------------------------------------------------- attendance entries */
+/* 7 columns, matching superadmin/attendance-entries/list.html. */
+.admin-table--attendance-entries th:nth-child(1) {
+  width: 16%;
+} /* Session   */
+.admin-table--attendance-entries th:nth-child(2) {
+  width: 14%;
+} /* Student   */
+.admin-table--attendance-entries th:nth-child(3) {
+  width: 12%;
+} /* Status    */
+.admin-table--attendance-entries th:nth-child(4) {
+  width: 12%;
+} /* Reason    */
+.admin-table--attendance-entries th:nth-child(5) {
+  width: 10%;
+} /* Excused   */
+.admin-table--attendance-entries th:nth-child(6) {
+  width: 16%;
+} /* Parent notified*/
+.admin-table--attendance-entries th:nth-child(7) {
+  width: 20%;
+} /* Actions   */
+
 /* Small hint text used on the donors/donations toolbars and forms to explain a
    disabled upload bucket or the two-step photo upload. */
 .admin-hint {
@@ -431,3 +576,336 @@
   opacity: 0.7;
   font-style: italic;
 }
+
+/* -------------------------------------------------- courses */
+/* 8 columns, matching superadmin/courses/list.html. */
+.admin-table--courses th:nth-child(1) {
+  width: 12%;
+} /* Code      */
+.admin-table--courses th:nth-child(2) {
+  width: 16%;
+} /* Name      */
+.admin-table--courses th:nth-child(3) {
+  width: 16%;
+} /* Subject   */
+.admin-table--courses th:nth-child(4) {
+  width: 10%;
+} /* Credits   */
+.admin-table--courses th:nth-child(5) {
+  width: 12%;
+} /* Level     */
+.admin-table--courses th:nth-child(6) {
+  width: 10%;
+} /* Active    */
+.admin-table--courses th:nth-child(7) {
+  width: 10%;
+} /* Created   */
+.admin-table--courses th:nth-child(8) {
+  width: 14%;
+} /* Actions   */
+
+/* -------------------------------------------------- classrooms */
+/* 6 columns, matching superadmin/classrooms/list.html. */
+.admin-table--classrooms th:nth-child(1) {
+  width: 18%;
+} /* Name      */
+.admin-table--classrooms th:nth-child(2) {
+  width: 10%;
+} /* Size      */
+.admin-table--classrooms th:nth-child(3) {
+  width: 22%;
+} /* Location  */
+.admin-table--classrooms th:nth-child(4) {
+  width: 14%;
+} /* Start     */
+.admin-table--classrooms th:nth-child(5) {
+  width: 14%;
+} /* End       */
+.admin-table--classrooms th:nth-child(6) {
+  width: 22%;
+} /* Actions   */
+
+/* -------------------------------------------------- sections */
+/* 10 columns, matching superadmin/sections/list.html. */
+.admin-table--sections th:nth-child(1) {
+  width: 12%;
+} /* Course    */
+.admin-table--sections th:nth-child(2) {
+  width: 12%;
+} /* Teacher   */
+.admin-table--sections th:nth-child(3) {
+  width: 10%;
+} /* Room      */
+.admin-table--sections th:nth-child(4) {
+  width: 8%;
+} /* Period    */
+.admin-table--sections th:nth-child(5) {
+  width: 8%;
+} /* Capacity  */
+.admin-table--sections th:nth-child(6) {
+  width: 10%;
+} /* Year      */
+.admin-table--sections th:nth-child(7) {
+  width: 10%;
+} /* Term      */
+.admin-table--sections th:nth-child(8) {
+  width: 10%;
+} /* Active    */
+.admin-table--sections th:nth-child(9) {
+  width: 10%;
+} /* Created   */
+.admin-table--sections th:nth-child(10) {
+  width: 10%;
+} /* Actions   */
+
+/* -------------------------------------------------- attendance sessions */
+/* 7 columns, matching superadmin/attendance-sessions/list.html. */
+.admin-table--attendance-sessions th:nth-child(1) {
+  width: 16%;
+} /* Section   */
+.admin-table--attendance-sessions th:nth-child(2) {
+  width: 14%;
+} /* Date      */
+.admin-table--attendance-sessions th:nth-child(3) {
+  width: 10%;
+} /* Period    */
+.admin-table--attendance-sessions th:nth-child(4) {
+  width: 14%;
+} /* Mode      */
+.admin-table--attendance-sessions th:nth-child(5) {
+  width: 10%;
+} /* Active    */
+.admin-table--attendance-sessions th:nth-child(6) {
+  width: 16%;
+} /* Created   */
+.admin-table--attendance-sessions th:nth-child(7) {
+  width: 20%;
+} /* Actions   */
+
+/* -------------------------------------------------- enrollment history */
+/* 8 columns, matching superadmin/enrollment-history/list.html. */
+.admin-table--enrollment-history th:nth-child(1) {
+  width: 14%;
+} /* Student   */
+.admin-table--enrollment-history th:nth-child(2) {
+  width: 12%;
+} /* Entry date */
+.admin-table--enrollment-history th:nth-child(3) {
+  width: 12%;
+} /* Exit date  */
+.admin-table--enrollment-history th:nth-child(4) {
+  width: 14%;
+} /* Exit reason*/
+.admin-table--enrollment-history th:nth-child(5) {
+  width: 12%;
+} /* Exit type  */
+.admin-table--enrollment-history th:nth-child(6) {
+  width: 16%;
+} /* Prev school*/
+.admin-table--enrollment-history th:nth-child(7) {
+  width: 10%;
+} /* Created    */
+.admin-table--enrollment-history th:nth-child(8) {
+  width: 10%;
+} /* Actions    */
+
+/* -------------------------------------------------- test types */
+/* 5 columns, matching superadmin/test-types/list.html. */
+.admin-table--test-types th:nth-child(1) {
+  width: 24%;
+} /* Name      */
+.admin-table--test-types th:nth-child(2) {
+  width: 38%;
+} /* Description*/
+.admin-table--test-types th:nth-child(3) {
+  width: 14%;
+} /* Active    */
+.admin-table--test-types th:nth-child(4) {
+  width: 12%;
+} /* Created   */
+.admin-table--test-types th:nth-child(5) {
+  width: 12%;
+} /* Actions   */
+
+/* -------------------------------------------------- test scores */
+/* 8 columns, matching superadmin/test-scores/list.html. */
+.admin-table--test-scores th:nth-child(1) {
+  width: 14%;
+} /* Student    */
+.admin-table--test-scores th:nth-child(2) {
+  width: 14%;
+} /* Test type  */
+.admin-table--test-scores th:nth-child(3) {
+  width: 12%;
+} /* Date       */
+.admin-table--test-scores th:nth-child(4) {
+  width: 10%;
+} /* Score      */
+.admin-table--test-scores th:nth-child(5) {
+  width: 10%;
+} /* Max        */
+.admin-table--test-scores th:nth-child(6) {
+  width: 14%;
+} /* Uploaded   */
+.admin-table--test-scores th:nth-child(7) {
+  width: 10%;
+} /* Created    */
+.admin-table--test-scores th:nth-child(8) {
+  width: 16%;
+} /* Actions    */
+
+/* -------------------------------------------------- grading scales */
+/* 10 columns, matching superadmin/grading-scales/list.html. */
+.admin-table--grading-scales th:nth-child(1) {
+  width: 16%;
+} /* Name      */
+.admin-table--grading-scales th:nth-child(2) {
+  width: 10%;
+} /* Min A     */
+.admin-table--grading-scales th:nth-child(3) {
+  width: 10%;
+} /* Min B     */
+.admin-table--grading-scales th:nth-child(4) {
+  width: 10%;
+} /* Min C     */
+.admin-table--grading-scales th:nth-child(5) {
+  width: 10%;
+} /* Min D     */
+.admin-table--grading-scales th:nth-child(6) {
+  width: 10%;
+} /* Weighted  */
+.admin-table--grading-scales th:nth-child(7) {
+  width: 10%;
+} /* Default   */
+.admin-table--grading-scales th:nth-child(8) {
+  width: 10%;
+} /* Active    */
+.admin-table--grading-scales th:nth-child(9) {
+  width: 8%;
+} /* Created   */
+.admin-table--grading-scales th:nth-child(10) {
+  width: 6%;
+} /* Actions   */
+
+/* -------------------------------------------------- assignment categories */
+/* 5 columns, matching superadmin/assignment-categories/list.html. */
+.admin-table--assignment-categories th:nth-child(1) {
+  width: 36%;
+} /* Name         */
+.admin-table--assignment-categories th:nth-child(2) {
+  width: 24%;
+} /* Default weight*/
+.admin-table--assignment-categories th:nth-child(3) {
+  width: 14%;
+} /* Active       */
+.admin-table--assignment-categories th:nth-child(4) {
+  width: 12%;
+} /* Created      */
+.admin-table--assignment-categories th:nth-child(5) {
+  width: 14%;
+} /* Actions      */
+
+/* -------------------------------------------------- assignments */
+/* 10 columns, matching superadmin/assignments/list.html. */
+.admin-table--assignments th:nth-child(1) {
+  width: 16%;
+} /* Title     */
+.admin-table--assignments th:nth-child(2) {
+  width: 10%;
+} /* Section   */
+.admin-table--assignments th:nth-child(3) {
+  width: 10%;
+} /* Category  */
+.admin-table--assignments th:nth-child(4) {
+  width: 10%;
+} /* Max points*/
+.admin-table--assignments th:nth-child(5) {
+  width: 8%;
+} /* Weight    */
+.admin-table--assignments th:nth-child(6) {
+  width: 10%;
+} /* Published */
+.admin-table--assignments th:nth-child(7) {
+  width: 12%;
+} /* Due date  */
+.admin-table--assignments th:nth-child(8) {
+  width: 10%;
+} /* Active    */
+.admin-table--assignments th:nth-child(9) {
+  width: 8%;
+} /* Created   */
+.admin-table--assignments th:nth-child(10) {
+  width: 6%;
+} /* Actions   */
+
+/* -------------------------------------------------- assignment grades */
+/* 8 columns, matching superadmin/assignment-grades/list.html. */
+.admin-table--assignment-grades th:nth-child(1) {
+  width: 14%;
+} /* Student    */
+.admin-table--assignment-grades th:nth-child(2) {
+  width: 14%;
+} /* Assignment */
+.admin-table--assignment-grades th:nth-child(3) {
+  width: 10%;
+} /* Points     */
+.admin-table--assignment-grades th:nth-child(4) {
+  width: 10%;
+} /* Locked     */
+.admin-table--assignment-grades th:nth-child(5) {
+  width: 12%;
+} /* Submitted  */
+.admin-table--assignment-grades th:nth-child(6) {
+  width: 14%;
+} /* Modified   */
+.admin-table--assignment-grades th:nth-child(7) {
+  width: 16%;
+} /* Actions    */
+
+/* -------------------------------------------------- schedules */
+/* 7 columns, matching superadmin/schedules/list.html. */
+.admin-table--schedules th:nth-child(1) {
+  width: 14%;
+} /* Student   */
+.admin-table--schedules th:nth-child(2) {
+  width: 16%;
+} /* Section   */
+.admin-table--schedules th:nth-child(3) {
+  width: 12%;
+} /* Year      */
+.admin-table--schedules th:nth-child(4) {
+  width: 12%;
+} /* Term      */
+.admin-table--schedules th:nth-child(5) {
+  width: 10%;
+} /* Active    */
+.admin-table--schedules th:nth-child(6) {
+  width: 16%;
+} /* Created   */
+.admin-table--schedules th:nth-child(7) {
+  width: 20%;
+} /* Actions   */
+
+/* -------------------------------------------------- honor roll rules */
+/* 7 columns, matching superadmin/honor-roll-rules/list.html. */
+.admin-table--honor-roll-rules th:nth-child(1) {
+  width: 20%;
+} /* Name        */
+.admin-table--honor-roll-rules th:nth-child(2) {
+  width: 14%;
+} /* Min GPA     */
+.admin-table--honor-roll-rules th:nth-child(3) {
+  width: 16%;
+} /* Min grade % */
+.admin-table--honor-roll-rules th:nth-child(4) {
+  width: 12%;
+} /* Weighted    */
+.admin-table--honor-roll-rules th:nth-child(5) {
+  width: 12%;
+} /* Active      */
+.admin-table--honor-roll-rules th:nth-child(6) {
+  width: 14%;
+} /* Created     */
+.admin-table--honor-roll-rules th:nth-child(7) {
+  width: 12%;
+} /* Actions     */

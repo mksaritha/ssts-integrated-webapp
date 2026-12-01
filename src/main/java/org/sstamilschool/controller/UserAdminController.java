@@ -64,9 +64,22 @@ public class UserAdminController {
         binder.setDisallowedFields("role", "role.id", "role.name", "passwordHash", "lastLogin", "createdAt", "updatedAt");
     }
 
+    /**
+     * The list, optionally narrowed to the parents who offered to volunteer.
+     *
+     * <p>{@code volunteer} is a plain query parameter rather than a path segment
+     * so the filter is a link the template can build and a browser can bookmark,
+     * and so "all" and "volunteers" are the same page with one attribute
+     * differing -- there is no second list template to keep in step.
+     */
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("users", userAdminService.findAll());
+    public String list(Model model,
+                       @RequestParam(name = "volunteer", required = false) String volunteer) {
+        boolean onlyVolunteers = "yes".equalsIgnoreCase(volunteer);
+        model.addAttribute("users",
+                onlyVolunteers ? userAdminService.findVolunteers() : userAdminService.findAll());
+        model.addAttribute("onlyVolunteers", onlyVolunteers);
+        model.addAttribute("volunteerCount", userAdminService.countVolunteers());
         return "superadmin/users/list";
     }
 

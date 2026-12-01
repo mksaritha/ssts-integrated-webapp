@@ -16,6 +16,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.sstamilschool.controller.PageController;
 import org.sstamilschool.controller.TeamAdminController;
 import org.sstamilschool.model.SstsRole;
@@ -27,6 +28,7 @@ import org.sstamilschool.service.EmailService;
 import org.sstamilschool.service.GalleryService;
 import org.sstamilschool.service.TeamAdminService;
 import org.sstamilschool.service.TeamService;
+import org.sstamilschool.service.FeatureFlagService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -49,6 +51,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(TestSecurityConfig.class)
 class NavFragmentTest {
 
+    @BeforeEach
+    void stubEveryModuleAsReleased() {
+        FeatureFlagTestSupport.allReleased(featureFlagService);
+    }
+
     @Autowired MockMvc mvc;
     @MockitoBean DonorService donorService;
     @MockitoBean EmailService emailService;
@@ -59,6 +66,7 @@ class NavFragmentTest {
     // Only for the /superadmin/team screen below, so the nav can be checked on a
     // module page as well as on a public page.
     @MockitoBean TeamAdminService teamAdminService;
+    @MockitoBean FeatureFlagService featureFlagService;
 
     @AfterEach
     void clearContext() {
@@ -106,6 +114,35 @@ class NavFragmentTest {
         // href="/superadmin" assertion above still covers the link itself.
         assertThat(html).doesNotContain("nav-superadmin");
         assertThat(html).doesNotContain("logout-button");
+    }
+
+    /**
+     * The parent module must be REACHABLE. Before this, /parent/register and
+     * /parent/login existed but appeared in no navigation at all -- the only way in
+     * was a link on the staff login page, which is precisely the parent who had
+     * never heard of it.
+     *
+     * ONE nav item, not two: "Parent Login" lands on the parent-branded page, and
+     * that page carries its own "Register as a parent" link. A second nav entry
+     * would only duplicate it.
+     */
+    @Test void anonymousSeesTheParentModuleEntryPoint() throws Exception {
+        String html = aboutPage();
+
+        assertThat(html).contains("href=\"/parent/login\"");
+        assertThat(html).contains("Parent Login");
+        // No separate nav entry -- the register page is reached from the login page.
+        assertThat(html).doesNotContain("href=\"/parent/register\"");
+    }
+
+    /** "Log in" is noise once logged in -- the Dashboard link already covers it. */
+    @Test void aLoggedInParentIsNotOfferedTheLoginLinks() throws Exception {
+        authenticate("read_only", "parent");
+        String html = aboutPage();
+
+        assertThat(html).doesNotContain("href=\"/parent/login\"");
+        // ...but is offered the dashboard instead.
+        assertThat(html).contains("href=\"/dashboard\"");
     }
 
     @Test void superAdminSeesTheModulesFromAPublicPage() throws Exception {

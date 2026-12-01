@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Location | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${location.id != null} ? 'Edit location' : 'New location'">New location</h1>
+          <p>
+            One row per physical site. The name must be unique, the end date cannot be before the start date, and a site
+            can only be deactivated by giving it an end date.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${location.id != null} ? @{/superadmin/locations/{id}(id=${location.id})} : @{/superadmin/locations}"
+          method="post"
+          class="admin-form"
+        >
+          <h3>Identity</h3>
+
+          <div class="form-group">
+            <label for="name">Name <span class="required">*</span></label>
+            <input
+              type="text"
+              id="name"
+              name="name"
+              th:value="${location.name}"
+              maxlength="100"
+              placeholder="Dunwoody Campus"
+              required
+            />
+            <small>Must be unique across all sites.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" name="isActive" th:checked="${location.isActive}" />
+              Active
+            </label>
+            <small class="field-hint"
+              >Unticking this requires an end date &mdash; a site is retired by an end date, not by the flag
+              alone.</small
+            >
+          </div>
+
+          <h3>Address</h3>
+
+          <div class="form-group">
+            <label for="street">Street <span class="required">*</span></label>
+            <input
+              type="text"
+              id="street"
+              name="street"
+              th:value="${location.street}"
+              maxlength="255"
+              placeholder="4896 N Peachtree Rd"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="city">City <span class="required">*</span></label>
+            <input
+              type="text"
+              id="city"
+              name="city"
+              th:value="${location.city}"
+              maxlength="100"
+              placeholder="Dunwoody"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="state">State <span class="required">*</span></label>
+            <input
+              type="text"
+              id="state"
+              name="state"
+              th:value="${location.state}"
+              maxlength="50"
+              placeholder="GA"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="zip">ZIP <span class="required">*</span></label>
+            <input
+              type="text"
+              id="zip"
+              name="zip"
+              th:value="${location.zip}"
+              maxlength="20"
+              placeholder="30338"
+              required
+            />
+          </div>
+
+          <h3>Contact</h3>
+
+          <div class="form-group">
+            <label for="phone1">Phone <span class="required">*</span></label>
+            <input
+              type="text"
+              id="phone1"
+              name="phone1"
+              th:value="${location.phone1}"
+              maxlength="20"
+              placeholder="(770) 555-0100"
+              required
+            />
+            <small>Digits and + ( ) . - only, 7 to 25 characters.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="phone2">Alternate phone</label>
+            <input
+              type="text"
+              id="phone2"
+              name="phone2"
+              th:value="${location.phone2}"
+              maxlength="20"
+              placeholder="(770) 555-0101"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="facilityPoc">Facility contact <span class="required">*</span></label>
+            <input
+              type="text"
+              id="facilityPoc"
+              name="facilityPoc"
+              th:value="${location.facilityPoc}"
+              maxlength="120"
+              placeholder="Name of the person who holds the keys"
+              required
+            />
+          </div>
+
+          <h3>Dates</h3>
+
+          <div class="form-group">
+            <label for="startDate">Start date <span class="required">*</span></label>
+            <input
+              type="date"
+              id="startDate"
+              name="startDate"
+              th:value="${#temporals.format(location.startDate, 'yyyy-MM-dd')}"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="endDate">End date</label>
+            <input
+              type="date"
+              id="endDate"
+              name="endDate"
+              th:value="${#temporals.format(location.endDate, 'yyyy-MM-dd')}"
+            />
+            <small class="field-hint"
+              >Leave empty while the site is in use. Cannot be earlier than the start date.</small
+            >
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button" th:text="${location.id != null} ? 'Save changes' : 'Create location'">
+              Save
+            </button>
+            <a th:href="@{/superadmin/locations}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>

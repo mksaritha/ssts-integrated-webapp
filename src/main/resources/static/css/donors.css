@@ -1,3 +1,70 @@
+/* ==========================================================================
+   Home-page scale for short viewports.
+
+   THE `zoom` ITSELF NOW LIVES IN site.css, scoped to EVERY page rather than
+   only this one. It was moved there on 2026-10-03 for two reasons: site.css is
+   the only stylesheet all 33 templates link, so a rule kept in this file never
+   reached about/team/contact/calendar/gallery; and the header is one shared
+   fragment, so the home page's nav only looked different because it alone was
+   scaled. Read the full rationale next to the rule in site.css.
+
+   What is LEFT here is the part that is genuinely home-only: the hero's fill
+   calculation, which still consumes the `--fit` that site.css defines.
+
+   A 15" MacBook at default scaling gives a browser viewport of only ~800px
+   tall, and the first screen (96px header + hero heading + image slider + a
+   three-card donor column) needs ~980px there, so it overflowed by ~180px and
+   everything read as oversized. Scaling individual pieces cannot close that:
+   the donor card is already at its 204px floor, which is the smallest that
+   still fits its three text rows.
+
+   So the WHOLE page is scaled instead. `zoom` is the right tool rather than a
+   pile of per-element overrides, because it renders everything
+   proportionally smaller in one rule instead of a dozen magic numbers.
+
+   - The 0.68 floor is a readability guard, not a fit guarantee: fitting an 800px
+     window genuinely needs ~0.70, which renders the 18px body text at ~12.6px.
+     The floor only matters for windows shorter than ~782px, where the hero will
+     scroll slightly; chasing that with more shrink is worse than a scrollbar.
+   - `zoom` accepts a bare number via calc(); a PERCENTAGE form silently
+     resolves to 1 and does nothing, so do not "simplify" this to 80%.
+   ========================================================================== */
+@media (min-width: 901px) {
+  /* The hero fills EXACTLY one screen, so the next section (`.intro-section`)
+     starts at the fold instead of peeking into the first screen.
+     `zoom` makes the visible area 100vh / --fit in LAYOUT pixels, so dividing
+     back by --fit recovers it; that is why this cannot be written as 100vh.
+     137px is subtracted because that much sits ABOVE the hero inside the first
+     screen: the 96px header plus the 41px gap above it. Both are stable (the
+     logo is capped at 490px), but re-measure if the header ever changes --
+     the symptom is the intro-section peeking, or the page scrolling needlessly. */
+  .template-hero {
+    min-height: calc(100vh / var(--fit) - 137px);
+    /* Two rows: the heading keeps its own height, the visual row takes the
+       rest. Without this the row stays content-sized and the extra space is
+       dead. align-items: stretch is REQUIRED -- hero-full.css sets
+       align-items: center, which leaves .hero-visual at its content height and
+       centred in the row, so the row never actually fills. */
+    grid-template-rows: auto 1fr;
+    align-items: stretch;
+  }
+  .hero-visual {
+    align-self: stretch;
+  }
+  /* Taller slider: it now fills the row instead of being capped at 640px, so on
+     a short window it grows 495px -> 598px. `height: 100%` + align-self: center
+     rather than align-self: stretch, because stretch combined with a max-height
+     pins the box to the cross-START edge and breaks the centring against the
+     donor column (measured 70px out at a 720px cap). The 860px cap keeps it in
+     proportion on tall displays, where it lands at 860 against the donor
+     column's 855. */
+  .hero-slider {
+    align-self: center;
+    height: 100%;
+    min-height: 0;
+    max-height: 860px;
+  }
+}
 /* Featured donor cards beside the hero image slider */
 .hero-visual {
   display: flex;
@@ -88,8 +155,19 @@
      The remaining ~19px of variance is that one long tagline, and it is
      deliberate: it is real content, not noise. .donor-info centres it, so the
      eight short cards get ~10px above the name and ~10px below the link and read
-     as padded rather than as a hole. If you change a font-size, recompute. */
-  height: 252px;
+     as padded rather than as a hole. If you change a font-size, recompute.
+
+     The height is FLUID between 204px and 252px, driven by viewport height,
+     because 252px x 3 does not fit a 15" MacBook: a real browser viewport there
+     is only ~800px tall, and header (96) + heading (~110) + hero padding leaves
+     roughly 570px for the column. 3 x 252 + 72 overflowed that window by
+     ~325px, so the entire first screen did not fit. The formula reaches 252px
+     at exactly 100vh = 976, which is the 1512x982 default-scaled setting -- so a
+     large display is UNCHANGED and the card only shrinks below that. 204px is a
+     hard floor: a card needs 86px for its three text rows alone (name, tagline,
+     link), so anything smaller squeezes the logo down to ~34px. The photo below
+     is derived from this and MUST move with it (card = photo + 118px). */
+  height: clamp(204px, calc((100vh - 226px) / 3), 252px);
 }
 /* Only the card contents slide/fade during rotation - the card frame stays put */
 .donor-card .donor-photo,
@@ -105,11 +183,16 @@
 }
 .donor-card .donor-photo {
   width: 100%;
-  height: 132px;
-  /* Never let flex shrink the photo block: the card height above is budgeted
-     around a full-size 132px photo, and the fallback initials tile inherits
-     this too, so a photo-less donor keeps an identical card. */
-  flex: 0 0 132px;
+  /* This is NOT an independent value: a card is always exactly photo + 118px
+     (20 padding + 2 photo border + 8 gap + 86 info + 2 card border).
+     (100vh - 580px) / 3 is the card formula minus that 118px, so the two can
+     never drift apart and the 86px info budget stays exact at every size. Do not
+     retune one without the other. */
+  height: clamp(86px, calc((100vh - 580px) / 3), 132px);
+  /* Never let flex shrink the photo block, and keep it locked to the height
+     above; the fallback initials tile inherits this too, so a photo-less donor
+     keeps an identical card. */
+  flex: 0 0 clamp(86px, calc((100vh - 580px) / 3), 132px);
   border-radius: 10px;
   object-fit: cover;
   border: 1px solid #4d91aa;

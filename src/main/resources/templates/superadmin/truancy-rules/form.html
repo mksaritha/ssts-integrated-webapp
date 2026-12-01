@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Edit Truancy Rule | Super Admin | SSTS</title>
+    <link rel="stylesheet" th:href="@{/css/site.css}" />
+    <link rel="stylesheet" th:href="@{/css/theme.css}" />
+    <link rel="stylesheet" th:href="@{/css/midnight-teal.css}" />
+    <link rel="stylesheet" th:href="@{/css/school-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/dark-gold.css}" />
+    <link rel="stylesheet" th:href="@{/css/welcoming-template.css}" />
+    <link rel="stylesheet" th:href="@{/css/fullscreen-dark.css}" />
+    <link rel="stylesheet" th:href="@{/css/floating-logo.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-size-large.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-compact.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-background.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-palette.css}" />
+    <link rel="stylesheet" th:href="@{/css/logo-recolor.css}" />
+    <link rel="stylesheet" th:href="@{/css/hero-full.css}" />
+    <link rel="stylesheet" th:href="@{/css/levels.css}" />
+    <link rel="stylesheet" th:href="@{/css/donors.css}" />
+    <link rel="stylesheet" th:href="@{/css/admin.css}" />
+  </head>
+
+  <body class="school-home">
+    <section class="donor-marquee" aria-label="">
+      <div class="marquee-track"></div>
+    </section>
+    <header th:replace="~{fragments/nav :: nav}"></header>
+
+    <main>
+      <section class="intro-section wrap">
+        <div class="page-heading">
+          <h1 th:text="${rule.id != null} ? 'Edit truancy rule' : 'New truancy rule'">Edit truancy rule</h1>
+          <p>
+            A rule flags a student of the given age range once they reach the threshold of unexcused absences within the
+            period. Maximum age must be greater than minimum age, and both thresholds must be at least one day.
+          </p>
+        </div>
+        <div th:if="${error}" class="alert alert-error" th:text="${error}"></div>
+
+        <form
+          th:action="${rule.id != null} ? @{/superadmin/truancy-rules/{id}(id=${rule.id})} : @{/superadmin/truancy-rules}"
+          method="post"
+          class="admin-form"
+        >
+          <div class="form-group">
+            <label for="minAge">Min age</label>
+            <input type="number" id="minAge" name="minAge" th:value="${rule.minAge}" min="0" step="1" required />
+            <small>Lower bound of the age range this rule applies to, in years. Cannot be negative.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="maxAge">Max age</label>
+            <input type="number" id="maxAge" name="maxAge" th:value="${rule.maxAge}" min="0" step="1" required />
+            <small>Upper bound of the age range. Must be greater than the minimum age.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="thresholdDays">Threshold days</label>
+            <input
+              type="number"
+              id="thresholdDays"
+              name="thresholdDays"
+              th:value="${rule.thresholdDays}"
+              min="1"
+              step="1"
+              required
+            />
+            <small>Number of unexcused absences that flags a student as truant. At least 1 day.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="thresholdPeriodDays">Period days</label>
+            <input
+              type="number"
+              id="thresholdPeriodDays"
+              name="thresholdPeriodDays"
+              th:value="${rule.thresholdPeriodDays}"
+              min="1"
+              step="1"
+              required
+            />
+            <small>Window, in days, over which the threshold is measured. At least 1 day.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input
+                type="checkbox"
+                id="notificationEnabled"
+                name="notificationEnabled"
+                value="true"
+                th:checked="${rule.notificationEnabled}"
+              />
+              Send notifications
+            </label>
+            <small>Email a parent when a student crosses the threshold.</small>
+          </div>
+
+          <div class="form-group checkbox-group">
+            <label>
+              <input type="checkbox" id="isActive" name="isActive" value="true" th:checked="${rule.isActive}" />
+              Active
+            </label>
+            <small>An inactive rule is kept for reference but is never evaluated.</small>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button" th:text="${rule.id != null} ? 'Save changes' : 'Create truancy rule'">
+              Save
+            </button>
+            <a th:href="@{/superadmin/truancy-rules}" class="button secondary">Cancel</a>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <strong>Sandy Springs Tamil School</strong>
+        <span>4896 N Peachtree Rd, Dunwoody, GA 30338 · Friday evenings, 7:00–8:15 PM</span>
+      </div>
+    </footer>
+  </body>
+</html>
